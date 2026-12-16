@@ -15,6 +15,7 @@ export function ComparisonHeader({ userA, userB }: ComparisonHeaderProps) {
             src={userA.user.avatar_url}
             alt={userA.user.name || userA.user.login}
             fill
+            sizes="64px"
             className="object-cover"
           />
         </div>
@@ -41,6 +42,7 @@ export function ComparisonHeader({ userA, userB }: ComparisonHeaderProps) {
             src={userB.user.avatar_url}
             alt={userB.user.name || userB.user.login}
             fill
+            sizes="64px"
             className="object-cover"
           />
         </div>
