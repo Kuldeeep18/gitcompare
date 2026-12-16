@@ -29,14 +29,18 @@ export function calculateUserStats(repos: GitHubRepo[], contributions: Contribut
 
 export function calculateLanguageBreakdown(repos: GitHubRepo[]): LanguageBreakdown[] {
   const langMap = new Map<string, number>();
-  
+
   for (const repo of repos) {
+    if (repo.fork) continue;
     if (repo.language) {
       langMap.set(repo.language, (langMap.get(repo.language) || 0) + 1);
     }
   }
-  
+
   const total = Array.from(langMap.values()).reduce((sum, count) => sum + count, 0);
+  if (total === 0) {
+    return [];
+  }
   
   return Array.from(langMap.entries())
     .map(([name, count]) => ({
