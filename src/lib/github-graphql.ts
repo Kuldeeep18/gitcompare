@@ -87,9 +87,12 @@ query($userName: String!) {
 `;
 
 export async function getUserContributions(username: string): Promise<GraphQLUser> {
-  const data = await queryGraphQL<{ user: GraphQLUser }>(USER_CONTRIBUTIONS_QUERY, {
+  const data = await queryGraphQL<{ user: GraphQLUser | null }>(USER_CONTRIBUTIONS_QUERY, {
     userName: username,
   });
+  if (!data?.user) {
+    throw new Error(`Not found: GitHub user "${username}"`);
+  }
   return data.user;
 }
 
