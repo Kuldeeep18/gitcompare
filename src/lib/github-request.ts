@@ -23,10 +23,18 @@ type GitHubFetchInit = RequestInit & {
  * but the HTTP spec also allows an HTTP-date, so accept both.
  */
 function parseRetryAfter(value: string, now: number): Date | null {
-  const seconds = Number(value);
-  if (Number.isFinite(seconds) && seconds >= 0) {
-    return new Date(now + seconds * 1000);
+  // Delta-seconds is a plain non-negative integer; Number() alone would
+  // also accept "1e3", "0x10" and "60.5", which are not valid here.
+  if (/^\d+$/.test(value.trim())) {
+    const date = new Date(now + Number(value) * 1000);
+    // A huge value overflows Date; report unknown instead of throwing
+    // later in toISOString().
+    return Number.isNaN(date.getTime()) ? null : date;
   }
+  // Only HTTP-dates ("Sat, 19 Dec 2026 ... GMT") reach here; a bare
+  // number that failed the integer check above is malformed, and
+  // Date() would happily parse things like "-5" as a year.
+  if (!/[A-Za-z]{3}/.test(value)) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 }
@@ -47,7 +55,8 @@ function rateLimitResetDate(headers: Headers, now: number): Date | null {
   if (reset) {
     const epochSeconds = Number(reset);
     if (Number.isFinite(epochSeconds) && epochSeconds > 0) {
-      return new Date(epochSeconds * 1000);
+      const date = new Date(epochSeconds * 1000);
+      if (!Number.isNaN(date.getTime())) return date;
     }
   }
 
@@ -88,16 +97,18 @@ export async function fetchGitHubWithTimeout(
   init: GitHubFetchInit = {},
   timeoutMs: number = GITHUB_REQUEST_TIMEOUT_MS
 ): Promise<Response> {
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
   try {
     return await fetch(url, {
       ...init,
-      signal: AbortSignal.timeout(timeoutMs),
+      // Keep a caller-supplied signal working alongside the timeout
+      // instead of silently replacing it.
+      signal: init.signal
+        ? AbortSignal.any([init.signal, timeoutSignal])
+        : timeoutSignal,
     });
   } catch (error) {
-    if (
-      error instanceof Error &&
-      (error.name === 'TimeoutError' || error.name === 'AbortError')
-    ) {
+    if (timeoutSignal.aborted) {
       throw new Error(
         `GitHub API request timed out after ${timeoutMs / 1000}s`
       );

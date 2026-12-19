@@ -119,6 +119,31 @@ describe('getRateLimitError', () => {
     assert.equal(error, null);
   });
 
+  it('does not throw on absurd timing headers', () => {
+    // Both overflow Date; must come back as unknown, not a RangeError
+    // from toISOString().
+    const error = getRateLimitError(
+      429,
+      new Headers({
+        'retry-after': '99999999999999999999',
+        'x-ratelimit-reset': '99999999999999999999',
+      }),
+      NOW
+    );
+    assert.equal(error?.message, 'Rate limited. Resets at unknown');
+  });
+
+  it('rejects non-integer retry-after values', () => {
+    for (const value of ['1e3', '0x10', '60.5', '-5']) {
+      const error = getRateLimitError(
+        429,
+        new Headers({ 'retry-after': value }),
+        NOW
+      );
+      assert.equal(error?.message, 'Rate limited. Resets at unknown', value);
+    }
+  });
+
   it('ignores other error statuses', () => {
     assert.equal(getRateLimitError(404, new Headers(), NOW), null);
     assert.equal(
@@ -158,6 +183,28 @@ describe('fetchGitHubWithTimeout', () => {
       fetchGitHubWithTimeout('https://api.github.com/users/x', {}, 20),
       /GitHub API request timed out after 0\.02s/
     );
+  });
+
+  it('keeps a caller abort as an abort, not a timeout', async () => {
+    globalThis.fetch = (url, init) =>
+      new Promise((resolve, reject) => {
+        init.signal.addEventListener('abort', () =>
+          reject(init.signal.reason)
+        );
+      });
+
+    const caller = new AbortController();
+    const pending = fetchGitHubWithTimeout(
+      'https://api.github.com/users/x',
+      { signal: caller.signal },
+      60_000
+    );
+    caller.abort();
+    await assert.rejects(pending, (error) => {
+      assert.equal(error.name, 'AbortError');
+      assert.doesNotMatch(error.message, /timed out/);
+      return true;
+    });
   });
 
   it('rethrows non-timeout network errors unchanged', async () => {
