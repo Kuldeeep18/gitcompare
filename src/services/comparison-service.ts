@@ -1,3 +1,8 @@
+import {
+  getCachedProfile,
+  getProfileCacheKey,
+  setCachedProfile,
+} from '@/lib/profile-cache';
 import { getUser, getUserRepos } from '@/lib/github-api';
 import { getUserContributions, calculateContributionStreak } from '@/lib/github-graphql';
 import { UserProfile, ComparisonResult, ComparisonInsight, MetricComparison } from '@/types/comparison';
@@ -5,6 +10,14 @@ import { calculateUserStats, calculateLanguageBreakdown } from '@/utils/calculat
 import { getDaysBetween } from '@/utils/format';
 
 export async function fetchUserProfile(username: string): Promise<UserProfile> {
+  const cacheKey = getProfileCacheKey(username);
+
+  const cachedProfile = await getCachedProfile<UserProfile>(cacheKey);
+
+  if (cachedProfile) {
+    return cachedProfile;
+  }
+
   const [user, repos] = await Promise.all([
     getUser(username),
     getUserRepos(username),
@@ -18,7 +31,6 @@ export async function fetchUserProfile(username: string): Promise<UserProfile> {
     contributions = graphqlData.contributionsCollection;
     streak = calculateContributionStreak(contributions);
   } catch {
-    // GraphQL might fail without token - continue with REST data only
     console.warn(`Could not fetch contribution data for ${username} (requires GITHUB_TOKEN)`);
   }
 
@@ -26,9 +38,18 @@ export async function fetchUserProfile(username: string): Promise<UserProfile> {
   stats.accountAgeDays = getDaysBetween(user.created_at, new Date().toISOString());
   const languages = calculateLanguageBreakdown(repos);
 
-  return { user, repos, contributions, languages, stats };
-}
+  const profile: UserProfile = {
+    user,
+    repos,
+    contributions,
+    languages,
+    stats,
+  };
 
+  await setCachedProfile(cacheKey, profile);
+
+  return profile;
+}
 export async function compareUsers(usernameA: string, usernameB: string): Promise<ComparisonResult> {
   const [userA, userB] = await Promise.all([
     fetchUserProfile(usernameA),

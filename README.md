@@ -101,3 +101,20 @@ This project participates in **Winter of Code Social (WOCS) 2026**:
   - [`level 3`](https://github.com/Kuldeeep18/gitcompare/issues?q=is%3Aissue+is%3Aopen+label%3Awocs+label%3A%22level+3%22): Complex features, performance or architectural improvements (11 points)
 
 > **Before starting work:** Comment on an unassigned `wocs` issue to ask for it, and wait until the maintainer assigns you. Work on one issue at a time, and link the issue in your PR with `Closes #<number>`.
+
+## Redis Profile Analytics Cache
+
+GitCompare optionally supports Upstash Redis REST API caching to reduce repeated GitHub API requests.
+
+### Environment Variables
+
+Add these variables to your .env.local file:
+
+```env
+UPSTASH_REDIS_REST_URL=your_upstash_redis_rest_url
+UPSTASH_REDIS_REST_TOKEN=your_upstash_redis_rest_token
+```
+
+Cache entries expire after 5 minutes (300 seconds). Redis is optional. If Redis is unavailable or not configured, GitCompare continues fetching profile data directly from GitHub.
+
+Keep Redis credentials private and never commit .env.local.
