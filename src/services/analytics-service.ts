@@ -104,3 +104,10 @@ export function removeFromLeaderboard(username: string): LeaderboardEntry[] {
   }
   return current;
 }
+
+export function clearLeaderboard(): LeaderboardEntry[] {
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem(LEADERBOARD_KEY);
+  }
+  return [];
+}
