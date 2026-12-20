@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Search, Sparkles, Award, TrendingUp, BarChart2 } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { Search, Sparkles, Award, TrendingUp, BarChart2, X } from 'lucide-react';
 import { ErrorState } from '@/components/shared/error-state';
 import { ComparisonSkeleton } from '@/components/shared/loading-skeleton';
 import { getAnalytics } from '@/services/analytics-service';
@@ -12,6 +12,11 @@ export default function AnalyticsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const inputUsernameRef = useRef<HTMLInputElement>(null);
+   const handleClearUser = () => {
+    setUsername('');
+    inputUsernameRef.current?.focus();
+  };
 
   const handleFetchAnalytics = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,14 +66,23 @@ export default function AnalyticsPage() {
       <div className="max-w-md mx-auto mb-12">
         <form onSubmit={handleFetchAnalytics} className="flex gap-2">
           <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-white/10 rounded-xl px-4 py-3 flex-1">
-            <Search className="h-5 w-5 text-muted-foreground mr-3" />
+            <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0"/>
             <input
+              ref={inputUsernameRef}
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="Username (e.g. torvalds)"
               className="bg-transparent border-none outline-none w-full text-foreground placeholder-muted-foreground text-sm"
             />
+            {username.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearUser}
+                  aria-label="Clear input"
+                  className="ml-2 text-muted-foreground hover:text-foreground transition-colors shrink-0">
+                  <X className="h-4 w-4" />
+                </button>)}
           </div>
           <button
             type="submit"
