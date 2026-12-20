@@ -1,4 +1,5 @@
 import { GitHubUser, GitHubRepo, RepoLanguages } from '@/types/github';
+import { fetchGitHubWithTimeout, getRateLimitError } from './github-request';
 
 const GITHUB_API_BASE = 'https://api.github.com';
 
@@ -19,18 +20,18 @@ function getHeaders(): HeadersInit {
 async function fetchGitHub<T>(endpoint: string, options?: { revalidate?: number }): Promise<T> {
   const url = `${GITHUB_API_BASE}${endpoint}`;
   
-  const res = await fetch(url, {
+  const res = await fetchGitHubWithTimeout(url, {
     headers: getHeaders(),
     next: { revalidate: options?.revalidate ?? 300 }, // Cache for 5 minutes
   });
-  
+
   if (!res.ok) {
     if (res.status === 404) {
       throw new Error(`Not found: ${endpoint}`);
     }
-    if (res.status === 403) {
-      const rateLimitReset = res.headers.get('x-ratelimit-reset');
-      throw new Error(`Rate limited. Resets at ${rateLimitReset ? new Date(Number(rateLimitReset) * 1000).toISOString() : 'unknown'}`);
+    const rateLimitError = getRateLimitError(res.status, res.headers);
+    if (rateLimitError) {
+      throw rateLimitError;
     }
     throw new Error(`GitHub API error: ${res.status} ${res.statusText}`);
   }

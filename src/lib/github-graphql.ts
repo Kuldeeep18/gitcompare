@@ -1,4 +1,5 @@
 import { GraphQLUser, ContributionsCollection } from '@/types/github';
+import { fetchGitHubWithTimeout, getRateLimitError } from './github-request';
 
 const GITHUB_GRAPHQL_URL = 'https://api.github.com/graphql';
 
@@ -14,7 +15,7 @@ async function queryGraphQL<T>(query: string, variables: Record<string, unknown>
     throw new Error('GitHub token is required for GraphQL API access');
   }
   
-  const res = await fetch(GITHUB_GRAPHQL_URL, {
+  const res = await fetchGitHubWithTimeout(GITHUB_GRAPHQL_URL, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${token}`,
@@ -23,8 +24,12 @@ async function queryGraphQL<T>(query: string, variables: Record<string, unknown>
     body: JSON.stringify({ query, variables }),
     next: { revalidate: 300 },
   });
-  
+
   if (!res.ok) {
+    const rateLimitError = getRateLimitError(res.status, res.headers);
+    if (rateLimitError) {
+      throw rateLimitError;
+    }
     throw new Error(`GraphQL API error: ${res.status} ${res.statusText}`);
   }
   
