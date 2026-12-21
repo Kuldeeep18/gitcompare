@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import { Search, GitCompare, GitFork, Star, Eye, AlertCircle, FileCode, X } from 'lucide-react';
 import { ErrorState } from '@/components/shared/error-state';
 import { ChartSkeleton } from '@/components/shared/loading-skeleton';
 import { formatNumber } from '@/utils/format';
+import { replaceRequestController } from '@/lib/request-controller';
 
 interface RepoDetails {
   name: string;
@@ -26,10 +27,15 @@ export default function RepositoriesComparePage() {
   const [repoBQuery, setRepoBQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [result, setResult] = useState<{ repoA: RepoDetails; repoB: RepoDetails } | null>(null);
   const repoARef = useRef<HTMLInputElement>(null);
   const repoBRef = useRef<HTMLInputElement>(null);
-  
+  const controllerRef = useRef<AbortController | null>(null);
+  const lastQueryRef = useRef<{ rA: string; rB: string } | null>(null);
+
+  useEffect(() => () => controllerRef.current?.abort(), []);
+
     const handleRepoAClear = () => {
       setRepoAQuery('');
       repoARef.current?.focus();
@@ -40,30 +46,20 @@ export default function RepositoriesComparePage() {
       repoBRef.current?.focus();
     };
 
-  const handleCompare = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const runCompare = async (rA: string, rB: string) => {
+    const controller = replaceRequestController(controllerRef.current);
+    controllerRef.current = controller;
+    lastQueryRef.current = { rA, rB };
+
     setError(null);
+    setFetchError(null);
     setResult(null);
-
-    const rA = repoAQuery.trim();
-    const rB = repoBQuery.trim();
-
-    if (!rA || !rB || !rA.includes('/') || !rB.includes('/')) {
-      setError('Please provide both repository links in owner/name format (e.g. facebook/react)');
-      return;
-    }
-
-    if (rA.toLowerCase() === rB.toLowerCase()) {
-      setError('Please specify two different repositories to compare');
-      return;
-    }
-
     setLoading(true);
 
     try {
       const [resA, resB] = await Promise.all([
-        fetch(`/api/github/repos?repo=${encodeURIComponent(rA)}`),
-        fetch(`/api/github/repos?repo=${encodeURIComponent(rB)}`),
+        fetch(`/api/github/repos?repo=${encodeURIComponent(rA)}`, { signal: controller.signal }),
+        fetch(`/api/github/repos?repo=${encodeURIComponent(rB)}`, { signal: controller.signal }),
       ]);
 
       if (!resA.ok) {
@@ -80,10 +76,40 @@ export default function RepositoriesComparePage() {
 
       setResult({ repoA, repoB });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred during repo comparison');
+      if (controller.signal.aborted) return;
+      setFetchError(err instanceof Error ? err.message : 'An error occurred during repo comparison');
     } finally {
-      setLoading(false);
+      if (controllerRef.current === controller) setLoading(false);
     }
+  };
+
+  const handleCompare = (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const rA = repoAQuery.trim();
+    const rB = repoBQuery.trim();
+
+    if (!rA || !rB || !rA.includes('/') || !rB.includes('/')) {
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+      setFetchError(null);
+      setResult(null);
+      setLoading(false);
+      setError('Please provide both repository links in owner/name format (e.g. facebook/react)');
+      return;
+    }
+
+    if (rA.toLowerCase() === rB.toLowerCase()) {
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+      setFetchError(null);
+      setResult(null);
+      setLoading(false);
+      setError('Please specify two different repositories to compare');
+      return;
+    }
+
+    runCompare(rA, rB);
   };
 
   const chartData = result
@@ -163,6 +189,16 @@ export default function RepositoriesComparePage() {
           </button>
         </form>
       </div>
+
+      {fetchError && (
+        <ErrorState
+          message={fetchError}
+          onRetry={() => {
+            const last = lastQueryRef.current;
+            if (last) runCompare(last.rA, last.rB);
+          }}
+        />
+      )}
 
       {loading && <ChartSkeleton />}
 
