@@ -17,6 +17,7 @@ import { Download, Share2, Plus, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
+import { formatComparisonJSON, formatComparisonMarkdown } from '@/utils/comparison-export.mjs';
 
 function CompareContent() {
   const searchParams = useSearchParams();
@@ -56,6 +57,22 @@ function CompareContent() {
     } catch (err) {
       console.error('Failed to export PDF:', err);
       alert('Error generating PDF report.');
+    }
+  };
+
+  const handleExportText = (format: 'md' | 'json') => {
+    if (!result) return;
+    const content = format === 'md' ? formatComparisonMarkdown(result) : formatComparisonJSON(result);
+    const blob = new Blob([content], { type: format === 'md' ? 'text/markdown;charset=utf-8' : 'application/json;charset=utf-8' });
+    const safe = (name: string) => name.replace(/[^a-zA-Z0-9-]/g, '_');
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `gitcompare-${safe(result.userA.user.login)}-vs-${safe(result.userB.user.login)}.${format}`;
+    document.body.appendChild(link);
+    try { link.click(); } finally {
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
   };
 
@@ -120,7 +137,7 @@ function CompareContent() {
           <ArrowLeft className="h-4 w-4" /> Back to Home
         </Link>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-center gap-3">
           <button
             onClick={handleAddToLeaderboard}
             className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors"
@@ -133,6 +150,12 @@ function CompareContent() {
           >
             <Share2 className="h-4 w-4" /> Share URL
           </button>
+          {(['md', 'json'] as const).map(format => (
+            <button key={format} type="button" onClick={() => handleExportText(format)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors">
+              <Download className="h-4 w-4" /> Export {format === 'md' ? 'Markdown' : 'JSON'}
+            </button>
+          ))}
           <button
             onClick={handleExportPDF}
             className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-purple-600 px-4 py-2 text-sm font-semibold text-white transition-all hover:shadow-lg hover:shadow-indigo-500/25 hover:-translate-y-0.5"
