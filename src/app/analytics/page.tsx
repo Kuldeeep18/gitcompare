@@ -1,38 +1,44 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Search, Sparkles, Award, TrendingUp, BarChart2, X } from 'lucide-react';
 import { ErrorState } from '@/components/shared/error-state';
 import { ComparisonSkeleton } from '@/components/shared/loading-skeleton';
 import { getAnalytics } from '@/services/analytics-service';
 import { UserProfile } from '@/types/comparison';
+import { replaceRequestController } from '@/lib/request-controller';
 
 export default function AnalyticsPage() {
   const [username, setUsername] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const inputUsernameRef = useRef<HTMLInputElement>(null);
+  const controllerRef = useRef<AbortController | null>(null);
+  const lastQueryRef = useRef('');
+
+  useEffect(() => () => controllerRef.current?.abort(), []);
+
    const handleClearUser = () => {
     setUsername('');
     inputUsernameRef.current?.focus();
   };
 
-  const handleFetchAnalytics = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const runSearch = async (query: string) => {
+    const controller = replaceRequestController(controllerRef.current);
+    controllerRef.current = controller;
+    lastQueryRef.current = query;
+
     setError(null);
+    setFetchError(null);
     setProfile(null);
-
-    const query = username.trim();
-    if (!query) {
-      setError('Please specify a GitHub username');
-      return;
-    }
-
     setLoading(true);
 
     try {
-      const res = await fetch(`/api/github/user?username=${encodeURIComponent(query)}`);
+      const res = await fetch(`/api/github/user?username=${encodeURIComponent(query)}`, {
+        signal: controller.signal,
+      });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || `Failed to fetch user @${query}`);
@@ -41,10 +47,28 @@ export default function AnalyticsPage() {
       const userProfile: UserProfile = await res.json();
       setProfile(userProfile);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred during calculation');
+      if (controller.signal.aborted) return;
+      setFetchError(err instanceof Error ? err.message : 'An error occurred during calculation');
     } finally {
-      setLoading(false);
+      if (controllerRef.current === controller) setLoading(false);
     }
+  };
+
+  const handleFetchAnalytics = (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const query = username.trim();
+    if (!query) {
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+      setFetchError(null);
+      setProfile(null);
+      setLoading(false);
+      setError('Please specify a GitHub username');
+      return;
+    }
+
+    runSearch(query);
   };
 
   const analytics = profile ? getAnalytics(profile) : null;
@@ -94,6 +118,13 @@ export default function AnalyticsPage() {
         </form>
         {error && <p className="text-sm text-red-400 text-center mt-2">{error}</p>}
       </div>
+
+      {fetchError && (
+        <ErrorState
+          message={fetchError}
+          onRetry={() => runSearch(lastQueryRef.current)}
+        />
+      )}
 
       {loading && <ComparisonSkeleton />}
 
