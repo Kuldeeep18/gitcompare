@@ -2,14 +2,25 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { LeaderboardEntry } from '@/types/analytics';
-import { getLeaderboard, addToLeaderboard, removeFromLeaderboard } from '@/services/analytics-service';
+import {
+  getLeaderboard,
+  addToLeaderboard,
+  removeFromLeaderboard,
+  clearLeaderboard,
+} from '@/services/analytics-service';
+
+export type LeaderboardSortField = keyof LeaderboardEntry;
+export type LeaderboardSortDirection = 'asc' | 'desc';
 
 export function useLeaderboard() {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
-  const [sortBy, setSortBy] = useState<keyof LeaderboardEntry>('score');
+  const [sortBy, setSortBy] = useState<LeaderboardSortField>('score');
+  const [sortDirection, setSortDirection] = useState<LeaderboardSortDirection>('desc');
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
+    // Load after mount so the first client render matches the server HTML.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is unavailable during SSR
     setEntries(getLeaderboard());
   }, []);
 
@@ -23,13 +34,27 @@ export function useLeaderboard() {
     setEntries(updated);
   }, []);
 
+  const clear = useCallback(() => {
+    const updated = clearLeaderboard();
+    setEntries(updated);
+  }, []);
+
+  const toggleSortDirection = useCallback(() => {
+    setSortDirection((current) => (current === 'desc' ? 'asc' : 'desc'));
+  }, []);
+
   const sorted = [...entries].sort((a, b) => {
     const valA = a[sortBy];
     const valB = b[sortBy];
+    let comparison = 0;
+
     if (typeof valA === 'number' && typeof valB === 'number') {
-      return valB - valA;
+      comparison = valA - valB;
+    } else {
+      comparison = String(valA).localeCompare(String(valB));
     }
-    return String(valB).localeCompare(String(valA));
+
+    return sortDirection === 'asc' ? comparison : -comparison;
   });
 
   const filtered = searchQuery
@@ -38,10 +63,15 @@ export function useLeaderboard() {
 
   return {
     entries: filtered,
+    savedEntries: sorted,
     add,
     remove,
+    clear,
     sortBy,
     setSortBy,
+    sortDirection,
+    setSortDirection,
+    toggleSortDirection,
     searchQuery,
     setSearchQuery,
     total: entries.length,

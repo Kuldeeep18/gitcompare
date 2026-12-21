@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
-import { Search, GitCompare, GitFork, Star, Eye, AlertCircle, FileCode } from 'lucide-react';
+import { Search, GitCompare, GitFork, Star, Eye, AlertCircle, FileCode, X } from 'lucide-react';
 import { ErrorState } from '@/components/shared/error-state';
 import { ChartSkeleton } from '@/components/shared/loading-skeleton';
 import { formatNumber } from '@/utils/format';
@@ -27,6 +27,18 @@ export default function RepositoriesComparePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ repoA: RepoDetails; repoB: RepoDetails } | null>(null);
+  const repoARef = useRef<HTMLInputElement>(null);
+  const repoBRef = useRef<HTMLInputElement>(null);
+  
+    const handleRepoAClear = () => {
+      setRepoAQuery('');
+      repoARef.current?.focus();
+    };
+  
+    const handleRepoBClear = () => {
+      setRepoBQuery('');
+      repoBRef.current?.focus();
+    };
 
   const handleCompare = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,24 +114,42 @@ export default function RepositoriesComparePage() {
         <form onSubmit={handleCompare} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-white/10 rounded-xl px-4 py-3">
-              <Search className="h-5 w-5 text-muted-foreground mr-3" />
+              <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
               <input
+                ref = {repoARef}
                 type="text"
                 value={repoAQuery}
                 onChange={(e) => setRepoAQuery(e.target.value)}
                 placeholder="Repository A (owner/repo)"
                 className="bg-transparent border-none outline-none w-full text-foreground placeholder-muted-foreground text-sm"
               />
+              {repoAQuery.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleRepoAClear}
+                  aria-label="Clear input"
+                  className="ml-2 text-muted-foreground hover:text-foreground transition-colors shrink-0">
+                  <X className="h-4 w-4" />
+                </button>)}
             </div>
             <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-white/10 rounded-xl px-4 py-3">
-              <Search className="h-5 w-5 text-muted-foreground mr-3" />
+              <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
               <input
+                ref = {repoBRef}
                 type="text"
                 value={repoBQuery}
                 onChange={(e) => setRepoBQuery(e.target.value)}
                 placeholder="Repository B (owner/repo)"
                 className="bg-transparent border-none outline-none w-full text-foreground placeholder-muted-foreground text-sm"
               />
+              {repoBQuery.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleRepoBClear}
+                  aria-label="Clear input"
+                  className="ml-2 text-muted-foreground hover:text-foreground transition-colors shrink-0">
+                  <X className="h-4 w-4" />
+                </button>)}
             </div>
           </div>
           {error && <p className="text-sm text-red-400 text-center">{error}</p>}
