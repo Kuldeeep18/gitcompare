@@ -179,10 +179,17 @@ describe('fetchGitHubWithTimeout', () => {
         );
       });
 
-    await assert.rejects(
-      fetchGitHubWithTimeout('https://api.github.com/users/x', {}, 20),
-      /GitHub API request timed out after 0\.02s/
-    );
+    // AbortSignal.timeout() uses an unref'd timer in Node, so keep the event
+    // loop alive until the mock fetch rejects.
+    const keepAlive = setTimeout(() => {}, 250);
+    try {
+      await assert.rejects(
+        fetchGitHubWithTimeout('https://api.github.com/users/x', {}, 20),
+        /GitHub API request timed out after 0\.02s/
+      );
+    } finally {
+      clearTimeout(keepAlive);
+    }
   });
 
   it('keeps a caller abort as an abort, not a timeout', async () => {

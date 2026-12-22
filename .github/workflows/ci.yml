@@ -43,7 +43,16 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Test
-        run: npm test
+        run: |
+          if [ "${{ matrix.node-version }}" = "20" ]; then
+            if node -e "process.exit(require('./package.json').scripts['test:unit'] ? 0 : 1)"; then
+              npm run test:unit
+            else
+              echo "Skipping node:test .ts-stripping suite on Node 20 (unsupported)."
+            fi
+          else
+            npm test
+          fi
 
       - name: Build
         run: npm run build
