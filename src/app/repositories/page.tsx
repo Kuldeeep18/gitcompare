@@ -3,7 +3,6 @@
 import { useState, useRef } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import { Search, GitCompare, GitFork, Star, Eye, AlertCircle, FileCode, X } from 'lucide-react';
-import { ErrorState } from '@/components/shared/error-state';
 import { ChartSkeleton } from '@/components/shared/loading-skeleton';
 import { formatNumber } from '@/utils/format';
 
