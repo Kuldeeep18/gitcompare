@@ -1,8 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { Search, Sparkles, Award, TrendingUp, BarChart2, X } from 'lucide-react';
-import { ErrorState } from '@/components/shared/error-state';
+import { Search, Award, BarChart2, X } from 'lucide-react';
 import { ComparisonSkeleton } from '@/components/shared/loading-skeleton';
 import { getAnalytics } from '@/services/analytics-service';
 import { UserProfile } from '@/types/comparison';
