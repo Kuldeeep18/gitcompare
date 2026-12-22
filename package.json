@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test src/lib/github-request.test.mjs src/lib/profile-cache.test.mjs src/utils/comparison-export.test.mjs src/lib/comparison-usernames.test.mjs"
+    "test": "npm run test:unit && npm run test:node",
+    "test:unit": "vitest run",
+    "test:node": "node --test src/lib/github-request.test.mjs src/lib/profile-cache.test.mjs src/utils/comparison-export.test.mjs src/lib/comparison-usernames.test.mjs",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@radix-ui/react-tooltip": "^1.4.4",
@@ -31,6 +34,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.6",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   }
 }
