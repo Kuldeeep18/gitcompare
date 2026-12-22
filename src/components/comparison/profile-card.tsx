@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { MapPin, Briefcase, Calendar, Users, FolderGit, Terminal } from 'lucide-react';
+import { MapPin, Briefcase, Calendar } from 'lucide-react';
 import { UserProfile } from '@/types/comparison';
 import { formatDate } from '@/utils/format';
 

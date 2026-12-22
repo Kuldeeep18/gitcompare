@@ -21,9 +21,15 @@ export function LanguageChart({ userA, userB }: LanguageChartProps) {
     color: lang.color,
   }));
 
-  const renderCustomTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      const data = payload[0].payload;
+  const renderCustomTooltip = ({
+    active,
+    payload,
+  }: {
+    active?: boolean;
+    payload?: ReadonlyArray<{ payload?: { name: string; value: number; color: string } }>;
+  }) => {
+    const data = active ? payload?.[0]?.payload : undefined;
+    if (data) {
       return (
         <div className="rounded-lg border border-white/10 bg-background/95 backdrop-blur-md px-3 py-1.5 shadow-md">
           <p className="text-xs font-semibold" style={{ color: data.color }}>

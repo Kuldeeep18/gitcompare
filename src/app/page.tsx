@@ -1,7 +1,6 @@
 import { SearchBar } from '@/components/landing/search-bar';
 import { FeatureShowcase } from '@/components/landing/feature-showcase';
 import { AnimatedCounter } from '@/components/shared/animated-counter';
-import Link from 'next/link';
 
 export const metadata = {
   title: 'GitCompare — GitHub Developer Comparison Platform',
