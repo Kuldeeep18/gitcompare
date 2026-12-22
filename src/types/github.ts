@@ -38,7 +38,9 @@ export interface GitHubRepo {
   license: {
     key: string;
     name: string;
+    spdx_id?: string | null;
   } | null;
+  archived?: boolean;
   topics: string[];
   visibility: string;
   default_branch: string;

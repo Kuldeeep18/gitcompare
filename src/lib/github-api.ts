@@ -1,4 +1,5 @@
 import { GitHubUser, GitHubRepo, RepoLanguages } from '@/types/github';
+import type { ReleaseSource, ReleaseStatus } from './repo-health';
 import { fetchGitHubWithTimeout, getRateLimitError } from './github-request';
 
 const GITHUB_API_BASE = 'https://api.github.com';
@@ -75,4 +76,36 @@ export async function getRepoContributors(owner: string, repo: string): Promise<
 
 export async function getRateLimit(): Promise<{ rate: { limit: number; remaining: number; reset: number } }> {
   return fetchGitHub('/rate_limit');
+}
+
+export interface LatestReleaseResult {
+  release: ReleaseSource | null;
+  status: ReleaseStatus;
+}
+
+/**
+ * Fetch the latest published release of a repository.
+ *
+ * GitHub answers 404 when a repository has no published releases, which is a
+ * normal state and reported as `none`. Rate limits and timeouts are rethrown
+ * so the route can still answer 429/5xx, while any other failure is reported
+ * as `unavailable` instead of failing the whole repository comparison.
+ */
+export async function getRepoLatestRelease(owner: string, repo: string): Promise<LatestReleaseResult> {
+  try {
+    const release = await fetchGitHub<ReleaseSource>(
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/releases/latest`
+    );
+    return { release, status: 'found' };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (message.startsWith('Not found')) {
+      return { release: null, status: 'none' };
+    }
+    if (message.includes('Rate limited') || message.includes('timed out')) {
+      throw error;
+    }
+    console.error('Latest release fetch error:', error);
+    return { release: null, status: 'unavailable' };
+  }
 }

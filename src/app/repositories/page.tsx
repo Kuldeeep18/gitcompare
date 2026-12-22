@@ -4,6 +4,14 @@ import { useState, useRef } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import { Search, GitCompare, GitFork, Star, Eye, AlertCircle, FileCode, X } from 'lucide-react';
 import { ChartSkeleton } from '@/components/shared/loading-skeleton';
+import {
+  RepoHealthBadges,
+  RepoHealthComparison,
+  RepoHealthSkeleton,
+  RepoSummarySkeleton,
+  resolveRepoHealth,
+} from '@/components/comparison/repo-health';
+import type { RepoHealth } from '@/lib/repo-health';
 import { formatNumber } from '@/utils/format';
 
 interface RepoDetails {
@@ -18,6 +26,12 @@ interface RepoDetails {
   language: string | null;
   contributorCount: number;
   languageBreakdown: Record<string, number>;
+  license?: { key?: string | null; name?: string | null; spdx_id?: string | null } | null;
+  topics?: string[];
+  archived?: boolean;
+  fork?: boolean;
+  default_branch?: string;
+  health?: RepoHealth | null;
 }
 
 export default function RepositoriesComparePage() {
@@ -104,7 +118,7 @@ export default function RepositoriesComparePage() {
           </span>
         </h1>
         <p className="text-muted-foreground text-sm max-w-md mx-auto">
-          Compare stars, forks, watchers, open issues and contributor levels side by side.
+          Compare stars, forks, watchers, open issues, licenses, releases and repository health side by side.
         </p>
       </div>
 
@@ -163,7 +177,13 @@ export default function RepositoriesComparePage() {
         </form>
       </div>
 
-      {loading && <ChartSkeleton />}
+      {loading && (
+        <div className="space-y-8" role="status" aria-live="polite" aria-label="Loading repository comparison">
+          <RepoSummarySkeleton />
+          <RepoHealthSkeleton />
+          <ChartSkeleton />
+        </div>
+      )}
 
       {result && (
         <div className="space-y-8 animate-fade-in">
@@ -199,6 +219,7 @@ export default function RepositoriesComparePage() {
                   <span>Primary Language: {result.repoA.language || 'None'}</span>
                 </div>
               </div>
+              <RepoHealthBadges health={resolveRepoHealth(result.repoA)} />
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-6">
@@ -231,8 +252,12 @@ export default function RepositoriesComparePage() {
                   <span>Primary Language: {result.repoB.language || 'None'}</span>
                 </div>
               </div>
+              <RepoHealthBadges health={resolveRepoHealth(result.repoB)} />
             </div>
           </div>
+
+          {/* Health signals: license, topics, archived/fork, default branch, latest release */}
+          <RepoHealthComparison repoA={result.repoA} repoB={result.repoB} />
 
           {/* Recharts chart */}
           <div className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-6">
