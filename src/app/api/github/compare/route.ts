@@ -1,24 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { compareUsers } from '@/services/comparison-service';
+import { validateComparisonUsernames } from '@/lib/comparison-usernames';
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
-  const userA = searchParams.get('userA');
-  const userB = searchParams.get('userB');
+  const usernames = validateComparisonUsernames(
+    searchParams.get('userA'),
+    searchParams.get('userB')
+  );
 
-  if (!userA || !userB) {
-    return NextResponse.json(
-      { error: 'Both userA and userB parameters are required' },
-      { status: 400 }
-    );
+  if ('error' in usernames) {
+    return NextResponse.json({ error: usernames.error }, { status: 400 });
   }
 
-  if (userA === userB) {
-    return NextResponse.json(
-      { error: 'Please provide two different usernames' },
-      { status: 400 }
-    );
-  }
+  const { userA, userB } = usernames;
 
   try {
     const result = await compareUsers(userA, userB);
