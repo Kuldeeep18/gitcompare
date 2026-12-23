@@ -63,13 +63,13 @@ const MAX_VISIBLE_TOPICS = 8;
 function badgeClass(tone: 'neutral' | 'warn' | 'good' | 'accent'): string {
   switch (tone) {
     case 'warn':
-      return 'border-amber-400/30 bg-amber-400/10 text-amber-300';
+      return 'border-amber-500/40 dark:border-amber-400/30 bg-amber-400/10 text-amber-800 dark:text-amber-300';
     case 'good':
-      return 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300';
+      return 'border-emerald-500/40 dark:border-emerald-400/30 bg-emerald-400/10 text-emerald-800 dark:text-emerald-300';
     case 'accent':
-      return 'border-indigo-400/30 bg-indigo-400/10 text-indigo-300';
+      return 'border-indigo-500/40 dark:border-indigo-400/30 bg-indigo-400/10 text-indigo-700 dark:text-indigo-300';
     default:
-      return 'border-white/10 bg-white/5 text-muted-foreground';
+      return 'border-border dark:border-white/10 bg-muted/60 dark:bg-white/5 text-muted-foreground';
   }
 }
 
@@ -145,7 +145,7 @@ function TopicList({ topics }: { topics: string[] }) {
       {visible.map((topic) => (
         <span
           key={topic}
-          className="rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-0.5 text-xs text-sky-300"
+          className="rounded-full border border-sky-500/30 dark:border-sky-400/20 bg-sky-400/10 px-2 py-0.5 text-xs text-sky-800 dark:text-sky-300"
         >
           {topic}
         </span>
@@ -172,7 +172,7 @@ function ReleaseCell({ health }: { health: RepoHealth }) {
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-semibold text-indigo-300 hover:underline"
+          className="font-semibold text-indigo-700 dark:text-indigo-300 hover:underline"
         >
           {label}
         </a>
@@ -205,7 +205,7 @@ const ROWS: HealthRow[] = [
       h.license ? (
         <span title={h.license.name}>{formatLicenseLabel(h.license)}</span>
       ) : (
-        <span className="text-amber-300">No license</span>
+        <span className="text-amber-800 dark:text-amber-300">No license</span>
       ),
   },
   {
@@ -214,9 +214,9 @@ const ROWS: HealthRow[] = [
     icon: <Archive className="h-4 w-4 text-amber-400" aria-hidden="true" />,
     render: (h) =>
       h.archived ? (
-        <span className="text-amber-300">Archived (read-only)</span>
+        <span className="text-amber-800 dark:text-amber-300">Archived (read-only)</span>
       ) : (
-        <span className="text-emerald-300">Active</span>
+        <span className="text-emerald-800 dark:text-emerald-300">Active</span>
       ),
   },
   {
@@ -258,7 +258,7 @@ export function RepoHealthComparison({
 
   return (
     <section
-      className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-6"
+      className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6"
       aria-labelledby="repo-health-heading"
     >
       <h3 id="repo-health-heading" className="text-lg font-bold mb-6">
@@ -267,21 +267,21 @@ export function RepoHealthComparison({
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-muted-foreground">
-              <th scope="col" className="py-2 pr-4 text-left font-semibold text-indigo-300 break-all">
+            <tr className="border-b border-border dark:border-white/10 text-xs uppercase tracking-wide text-muted-foreground">
+              <th scope="col" className="py-2 pr-4 text-left font-semibold text-indigo-700 dark:text-indigo-300 break-all">
                 {repoA.name}
               </th>
               <th scope="col" className="py-2 px-4 text-center font-semibold">
                 Signal
               </th>
-              <th scope="col" className="py-2 pl-4 text-right font-semibold text-purple-300 break-all">
+              <th scope="col" className="py-2 pl-4 text-right font-semibold text-purple-700 dark:text-purple-300 break-all">
                 {repoB.name}
               </th>
             </tr>
           </thead>
           <tbody>
             {ROWS.map((row) => (
-              <tr key={row.key} className="border-b border-white/5 last:border-0">
+              <tr key={row.key} className="border-b border-border/60 dark:border-white/5 last:border-0">
                 <td className="py-3 pr-4 text-left align-middle w-2/5">{row.render(healthA)}</td>
                 <th scope="row" className="py-3 px-4 text-center align-middle font-medium text-muted-foreground whitespace-nowrap">
                   <span className="inline-flex items-center gap-1.5">
@@ -305,7 +305,7 @@ export function RepoHealthComparison({
 export function RepoHealthSkeleton() {
   return (
     <div
-      className="rounded-2xl border border-white/10 bg-card/50 backdrop-blur-sm p-6 animate-pulse"
+      className="rounded-2xl border border-border dark:border-white/10 bg-card/50 backdrop-blur-sm p-6 animate-pulse"
       aria-hidden="true"
       data-testid="repo-health-skeleton"
     >
@@ -330,7 +330,7 @@ export function RepoSummarySkeleton() {
       {[1, 2].map((i) => (
         <div
           key={i}
-          className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-6 animate-pulse"
+          className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6 animate-pulse"
         >
           <div className="h-6 w-32 rounded bg-muted mb-2" />
           <div className="h-3 w-40 rounded bg-muted mb-4" />
@@ -340,7 +340,7 @@ export function RepoSummarySkeleton() {
               <div key={j} className="h-6 w-20 rounded-full bg-muted" />
             ))}
           </div>
-          <div className="grid grid-cols-2 gap-4 border-t border-white/5 pt-4">
+          <div className="grid grid-cols-2 gap-4 border-t border-border/60 dark:border-white/5 pt-4">
             {[1, 2, 3, 4].map((j) => (
               <div key={j} className="h-4 w-24 rounded bg-muted" />
             ))}

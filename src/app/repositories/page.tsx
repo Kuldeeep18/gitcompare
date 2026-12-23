@@ -126,7 +126,7 @@ export default function RepositoriesComparePage() {
       <div className="max-w-2xl mx-auto mb-12">
         <form onSubmit={handleCompare} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-white/10 rounded-xl px-4 py-3">
+            <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-border dark:border-white/10 rounded-xl px-4 py-3">
               <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
               <input
                 ref = {repoARef}
@@ -145,7 +145,7 @@ export default function RepositoriesComparePage() {
                   <X className="h-4 w-4" />
                 </button>)}
             </div>
-            <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-white/10 rounded-xl px-4 py-3">
+            <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-border dark:border-white/10 rounded-xl px-4 py-3">
               <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
               <input
                 ref = {repoBRef}
@@ -189,7 +189,7 @@ export default function RepositoriesComparePage() {
         <div className="space-y-8 animate-fade-in">
           {/* Side-by-side summaries */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-6">
+            <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6">
               <h2 className="text-xl font-bold">{result.repoA.name}</h2>
               <p className="text-xs text-indigo-400 font-semibold mb-3">{result.repoA.full_name}</p>
               {result.repoA.description && (
@@ -197,7 +197,7 @@ export default function RepositoriesComparePage() {
                   {result.repoA.description}
                 </p>
               )}
-              <div className="grid grid-cols-2 gap-4 border-t border-white/5 pt-4">
+              <div className="grid grid-cols-2 gap-4 border-t border-border/60 dark:border-white/5 pt-4">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Star className="h-4 w-4 text-yellow-400" />
                   <span>{formatNumber(result.repoA.stargazers_count)} stars</span>
@@ -222,7 +222,7 @@ export default function RepositoriesComparePage() {
               <RepoHealthBadges health={resolveRepoHealth(result.repoA)} />
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-6">
+            <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6">
               <h2 className="text-xl font-bold">{result.repoB.name}</h2>
               <p className="text-xs text-purple-400 font-semibold mb-3">{result.repoB.full_name}</p>
               {result.repoB.description && (
@@ -230,7 +230,7 @@ export default function RepositoriesComparePage() {
                   {result.repoB.description}
                 </p>
               )}
-              <div className="grid grid-cols-2 gap-4 border-t border-white/5 pt-4">
+              <div className="grid grid-cols-2 gap-4 border-t border-border/60 dark:border-white/5 pt-4">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Star className="h-4 w-4 text-yellow-400" />
                   <span>{formatNumber(result.repoB.stargazers_count)} stars</span>
@@ -260,7 +260,7 @@ export default function RepositoriesComparePage() {
           <RepoHealthComparison repoA={result.repoA} repoB={result.repoB} />
 
           {/* Recharts chart */}
-          <div className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-6">
+          <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6">
             <h3 className="text-lg font-bold mb-6">Metrics Comparison Chart</h3>
             <div className="h-80 w-full">
               <ResponsiveContainer width="100%" height="100%">

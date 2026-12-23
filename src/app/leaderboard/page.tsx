@@ -98,9 +98,9 @@ export default function LeaderboardPage() {
       </div>
 
       {/* Filter, sort, and export actions */}
-      <div className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-4 mb-8 space-y-4">
+      <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-4 mb-8 space-y-4">
         <div className="flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
-          <div className="relative flex items-center bg-card/50 border border-white/10 rounded-xl px-4 py-2 w-full lg:max-w-xs">
+          <div className="relative flex items-center bg-card/50 border border-border dark:border-white/10 rounded-xl px-4 py-2 w-full lg:max-w-xs">
             <Search className="h-4 w-4 text-muted-foreground mr-2 shrink-0" />
             <input
               type="text"
@@ -114,7 +114,7 @@ export default function LeaderboardPage() {
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="ml-2 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-white/10 transition-colors"
+                className="ml-2 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-white/10 transition-colors"
                 aria-label="Clear search"
               >
                 <X className="h-3.5 w-3.5" />
@@ -127,7 +127,7 @@ export default function LeaderboardPage() {
               type="button"
               onClick={() => handleExport('csv')}
               disabled={!hasSavedEntries}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 text-foreground hover:bg-white/10 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-border dark:border-white/10 bg-muted/60 dark:bg-white/5 text-foreground hover:bg-muted dark:hover:bg-white/10 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" />
               Export CSV
@@ -136,7 +136,7 @@ export default function LeaderboardPage() {
               type="button"
               onClick={() => handleExport('json')}
               disabled={!hasSavedEntries}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 text-foreground hover:bg-white/10 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-border dark:border-white/10 bg-muted/60 dark:bg-white/5 text-foreground hover:bg-muted dark:hover:bg-white/10 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <FileJson className="h-3.5 w-3.5 text-indigo-400" />
               Export JSON
@@ -165,7 +165,7 @@ export default function LeaderboardPage() {
                 className={`inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border transition-all ${
                   sortBy === field
                     ? 'border-indigo-500/30 bg-indigo-500/15 text-indigo-400'
-                    : 'border-white/5 bg-white/5 text-muted-foreground hover:bg-white/10'
+                    : 'border-border/60 dark:border-white/5 bg-muted/60 dark:bg-white/5 text-muted-foreground hover:bg-muted dark:hover:bg-white/10'
                 }`}
               >
                 <span className="capitalize">{field}</span>
@@ -201,13 +201,13 @@ export default function LeaderboardPage() {
       </div>
 
       {!hasSavedEntries ? (
-        <div className="rounded-2xl border border-white/5 bg-card/20 py-20 text-center text-muted-foreground">
+        <div className="rounded-2xl border border-border/60 dark:border-white/5 bg-card/20 py-20 text-center text-muted-foreground">
           <Trophy className="h-12 w-12 mx-auto mb-4 opacity-25" />
           <p className="font-semibold mb-1">Leaderboard is empty</p>
           <p className="text-sm">Run a profile comparison or user analysis to populate entries.</p>
         </div>
       ) : hasSearchMiss ? (
-        <div className="rounded-2xl border border-white/10 bg-card/20 py-16 px-6 text-center">
+        <div className="rounded-2xl border border-border dark:border-white/10 bg-card/20 py-16 px-6 text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/10 border border-indigo-500/20">
             <Search className="h-6 w-6 text-indigo-400" />
           </div>
@@ -224,11 +224,11 @@ export default function LeaderboardPage() {
           </button>
         </div>
       ) : (
-        <div className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md overflow-hidden">
+        <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-white/10 bg-white/5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <tr className="border-b border-border dark:border-white/10 bg-muted/60 dark:bg-white/5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   <th className="py-4 px-6 w-16 text-center">Rank</th>
                   <th className="py-4 px-6">Developer</th>
                   <th className="py-4 px-6 text-center">Dev Score</th>
@@ -240,11 +240,11 @@ export default function LeaderboardPage() {
               </thead>
               <tbody className="divide-y divide-white/5">
                 {entries.map((entry, idx) => (
-                  <tr key={entry.username} className="hover:bg-white/5 transition-colors">
+                  <tr key={entry.username} className="hover:bg-muted/60 dark:hover:bg-white/5 transition-colors">
                     <td className="py-4 px-6 text-center font-bold text-muted-foreground">{idx + 1}</td>
                     <td className="py-4 px-6">
                       <div className="flex items-center gap-3">
-                        <div className="relative h-9 w-9 rounded-full overflow-hidden border border-white/10">
+                        <div className="relative h-9 w-9 rounded-full overflow-hidden border border-border dark:border-white/10">
                           <Image src={entry.avatarUrl} alt={entry.username} fill className="object-cover" />
                         </div>
                         <span className="font-bold text-foreground hover:text-indigo-400 transition-colors">
@@ -352,7 +352,7 @@ function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className="w-full max-w-md rounded-2xl border border-white/10 bg-card shadow-2xl shadow-black/40 p-6 animate-fade-in"
+        className="w-full max-w-md rounded-2xl border border-border dark:border-white/10 bg-card shadow-2xl shadow-black/40 p-6 animate-fade-in"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start gap-3 mb-4">
@@ -376,7 +376,7 @@ function ConfirmDialog({
             ref={cancelRef}
             type="button"
             onClick={onCancel}
-            className="inline-flex items-center justify-center rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold hover:bg-white/10 transition-colors"
+            className="inline-flex items-center justify-center rounded-lg border border-border dark:border-white/10 bg-muted/60 dark:bg-white/5 px-4 py-2 text-sm font-semibold hover:bg-muted dark:hover:bg-white/10 transition-colors"
           >
             Cancel
           </button>
