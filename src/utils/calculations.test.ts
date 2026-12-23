@@ -5,7 +5,7 @@ import {
   calculateLanguageBreakdown,
   calculateUserStats,
 } from './calculations';
-import { LANGUAGE_COLORS } from './constants';
+import { LANGUAGE_COLORS, SCORE_WEIGHTS } from './constants';
 import { makeContributions, makeLanguages, makeProfile, makeRepo } from '@/test/factories';
 
 describe('calculateUserStats', () => {
@@ -155,6 +155,12 @@ describe('calculateDeveloperScore', () => {
     }));
     expect(four.breakdown.diversity).toBe(80);
     expect(five.breakdown.diversity).toBe(100);
+  });
+
+  it('uses SCORE_WEIGHTS summing to 1 and maps Jupyter Notebook color', () => {
+    const sum = Object.values(SCORE_WEIGHTS).reduce((acc, w) => acc + w, 0);
+    expect(sum).toBeCloseTo(1, 10);
+    expect(LANGUAGE_COLORS['Jupyter Notebook']).toBe('#DA5B0B');
   });
 });
 
