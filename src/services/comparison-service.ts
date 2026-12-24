@@ -4,23 +4,44 @@ import {
   setCachedProfile,
 } from '@/lib/profile-cache';
 import { getUser, getUserRepos } from '@/lib/github-api';
-import { getUserContributions, calculateContributionStreak } from '@/lib/github-graphql';
+import { getUserContributions, calculateContributionStreak, calculateLongestStreak } from '@/lib/github-graphql';
 import { UserProfile, ComparisonResult, ComparisonInsight, MetricComparison } from '@/types/comparison';
 import { calculateUserStats, calculateLanguageBreakdown } from '@/utils/calculations';
 import { formatNumber, getDaysBetween } from '@/utils/format';
 
 const inFlightProfiles = new Map<string, Promise<UserProfile>>();
 
+function ensureLongestStreak(profile: UserProfile): UserProfile {
+  if (Number.isFinite(profile.stats?.longestStreak)) {
+    return profile;
+  }
+
+  const longestStreak = profile.contributions
+    ? calculateLongestStreak(profile.contributions)
+    : Number.isFinite(profile.stats?.contributionStreak)
+      ? profile.stats.contributionStreak
+      : 0;
+
+  return {
+    ...profile,
+    stats: {
+      ...profile.stats,
+      longestStreak,
+    },
+  };
+}
+
 async function loadUserProfile(username: string, cacheKey: string): Promise<UserProfile> {
   const cachedProfile = await getCachedProfile<UserProfile>(cacheKey);
   if (cachedProfile) {
-    return cachedProfile;
+    return ensureLongestStreak(cachedProfile);
   }
 
   const hasToken = Boolean(process.env.GITHUB_TOKEN?.trim());
 
   let contributions = null;
   let streak = 0;
+  let longestStreak = 0;
   let graphqlFailed = false;
 
   const graphqlPromise = hasToken
@@ -41,6 +62,7 @@ async function loadUserProfile(username: string, cacheKey: string): Promise<User
     if (graphqlOutcome.ok) {
       contributions = graphqlOutcome.data.contributionsCollection;
       streak = calculateContributionStreak(contributions);
+      longestStreak = calculateLongestStreak(contributions);
     } else {
       graphqlFailed = true;
       const reason =
@@ -51,7 +73,7 @@ async function loadUserProfile(username: string, cacheKey: string): Promise<User
     }
   }
 
-  const stats = calculateUserStats(repos, contributions, streak);
+  const stats = calculateUserStats(repos, contributions, streak, longestStreak);
   stats.accountAgeDays = getDaysBetween(user.created_at, new Date().toISOString());
   const languages = calculateLanguageBreakdown(repos);
 
@@ -96,7 +118,7 @@ export async function compareUsers(usernameA: string, usernameB: string): Promis
     { label: 'Total Stars', valueA: userA.stats.totalStars, valueB: userB.stats.totalStars },
     { label: 'Total Forks', valueA: userA.stats.totalForks, valueB: userB.stats.totalForks },
     { label: 'Contributions', valueA: userA.stats.totalContributions, valueB: userB.stats.totalContributions },
-    { label: 'Streak', valueA: userA.stats.contributionStreak, valueB: userB.stats.contributionStreak, format: 'days' },
+    { label: 'Max Streak', valueA: userA.stats.longestStreak, valueB: userB.stats.longestStreak, format: 'days' },
     { label: 'Pull Requests', valueA: userA.stats.totalPRs, valueB: userB.stats.totalPRs },
     { label: 'Issues', valueA: userA.stats.totalIssues, valueB: userB.stats.totalIssues },
   ];
@@ -170,12 +192,12 @@ function generateInsights(
   }
 
   // Consistency
-  if (userA.stats.contributionStreak !== userB.stats.contributionStreak) {
-    const streakWinner = userA.stats.contributionStreak > userB.stats.contributionStreak ? nameA : nameB;
+  if (userA.stats.longestStreak !== userB.stats.longestStreak) {
+    const streakWinner = userA.stats.longestStreak > userB.stats.longestStreak ? nameA : nameB;
     insights.push({
       title: 'Consistency King',
-      description: `${streakWinner} has a ${formatNumber(Math.max(userA.stats.contributionStreak, userB.stats.contributionStreak))}-day streak`,
-      winner: userA.stats.contributionStreak > userB.stats.contributionStreak ? 'A' : 'B',
+      description: `${streakWinner} has a ${formatNumber(Math.max(userA.stats.longestStreak, userB.stats.longestStreak))}-day longest streak`,
+      winner: userA.stats.longestStreak > userB.stats.longestStreak ? 'A' : 'B',
       icon: '📈',
     });
   }

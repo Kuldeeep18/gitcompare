@@ -14,6 +14,7 @@ function profile(p) {
       accountAgeDays: stats.accountAgeDays,
       totalContributions: p.contributions ? stats.totalContributions : null,
       contributionStreak: p.contributions ? stats.contributionStreak : null,
+      longestStreak: p.contributions ? stats.longestStreak : null,
       totalPRs: p.contributions ? stats.totalPRs : null,
       totalIssues: p.contributions ? stats.totalIssues : null,
       reposContributedTo: p.contributions ? stats.reposContributedTo : null,

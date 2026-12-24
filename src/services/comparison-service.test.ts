@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { compareUsers, fetchUserProfile } from './comparison-service';
-import { makeContributions, makeRepo, makeUser } from '@/test/factories';
+import { makeContributions, makeProfile, makeRepo, makeUser } from '@/test/factories';
 import * as githubApi from '@/lib/github-api';
 import * as githubGraphql from '@/lib/github-graphql';
 import * as profileCache from '@/lib/profile-cache';
@@ -152,5 +152,52 @@ describe('fetchUserProfile & compareUsers', () => {
 
     const activeInsight = result.insights.find((i) => i.title === 'Most Active Developer');
     expect(activeInsight?.description).toContain('2.5K');
+  });
+
+  it('rebuilds longestStreak from a cached pre-change profile instead of comparing NaN', async () => {
+    process.env.GITHUB_TOKEN = 'test-token';
+    const staleCalendar = makeContributions({
+      contributionCalendar: {
+        totalContributions: 9,
+        weeks: [{
+          contributionDays: [
+            { contributionCount: 1, date: '2026-12-01', weekday: 2, color: '#000' },
+            { contributionCount: 1, date: '2026-12-02', weekday: 3, color: '#000' },
+            { contributionCount: 1, date: '2026-12-03', weekday: 4, color: '#000' },
+            { contributionCount: 1, date: '2026-12-04', weekday: 5, color: '#000' },
+            { contributionCount: 1, date: '2026-12-05', weekday: 6, color: '#000' },
+            { contributionCount: 0, date: '2026-12-06', weekday: 0, color: '#fff' },
+            { contributionCount: 1, date: '2026-12-07', weekday: 1, color: '#000' },
+          ],
+        }],
+      },
+    });
+    const staleProfile = makeProfile({
+      user: { login: 'StaleCache' },
+      stats: { contributionStreak: 1 },
+    });
+    delete (staleProfile.stats as { longestStreak?: number }).longestStreak;
+    staleProfile.contributions = staleCalendar;
+
+    const freshProfile = makeProfile({
+      user: { login: 'FreshCache' },
+      stats: { contributionStreak: 2, longestStreak: 6 },
+    });
+
+    vi.spyOn(profileCache, 'getCachedProfile').mockImplementation(async (key: string) => {
+      if (key.includes('stalecache')) return staleProfile;
+      if (key.includes('freshcache')) return freshProfile;
+      return null;
+    });
+
+    const result = await compareUsers('StaleCache', 'FreshCache');
+    const maxStreak = result.winner.find((entry) => entry.category === 'Max Streak');
+    expect(result.userA.stats.longestStreak).toBe(5);
+    expect(result.userB.stats.longestStreak).toBe(6);
+    expect(maxStreak?.winner).toBe('FreshCache');
+
+    const consistency = result.insights.find((insight) => insight.title === 'Consistency King');
+    expect(consistency?.description).toContain('6-day longest streak');
+    expect(consistency?.description).not.toContain('NaN');
   });
 });

@@ -34,7 +34,7 @@ export function StatsComparison({ result }: StatsComparisonProps) {
     { label: 'Total Stars', valueA: userA.stats.totalStars, valueB: userB.stats.totalStars },
     { label: 'Total Forks', valueA: userA.stats.totalForks, valueB: userB.stats.totalForks },
     { label: 'Contributions', valueA: userA.stats.totalContributions, valueB: userB.stats.totalContributions },
-    { label: 'Max Streak', valueA: userA.stats.contributionStreak, valueB: userB.stats.contributionStreak, format: 'days' },
+    { label: 'Max Streak', valueA: userA.stats.longestStreak, valueB: userB.stats.longestStreak, format: 'days' },
     { label: 'Pull Requests', valueA: userA.stats.totalPRs, valueB: userB.stats.totalPRs },
     { label: 'Issues Created', valueA: userA.stats.totalIssues, valueB: userB.stats.totalIssues },
   ];

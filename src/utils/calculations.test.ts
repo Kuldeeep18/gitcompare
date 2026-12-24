@@ -15,7 +15,7 @@ describe('calculateUserStats', () => {
       makeRepo({ name: 'popular', stargazers_count: 7, forks_count: 4, watchers_count: 5 }),
       makeRepo({ name: 'forked-a-lot', stargazers_count: 0, forks_count: 9, watchers_count: 1 }),
     ];
-    const stats = calculateUserStats(repos, null, 12);
+    const stats = calculateUserStats(repos, null, 12, 20);
     expect(stats.totalStars).toBe(10);
     expect(stats.totalForks).toBe(14);
     expect(stats.totalWatchers).toBe(8);
@@ -23,6 +23,7 @@ describe('calculateUserStats', () => {
     expect(stats.mostStarredRepo).toEqual({ name: 'popular', stars: 7 });
     expect(stats.mostForkedRepo).toEqual({ name: 'forked-a-lot', forks: 9 });
     expect(stats.contributionStreak).toBe(12);
+    expect(stats.longestStreak).toBe(20);
   });
 
   it('reads contribution totals when present', () => {
