@@ -176,13 +176,15 @@ function RepositoriesCompareContent() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-border dark:border-white/10 rounded-xl px-4 py-3">
               <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
+              <label htmlFor="repository-a-search" className="sr-only">Repository A</label>
               <input
-                ref={repoARef}
+                id="repository-a-search"
+                ref = {repoARef}
                 type="text"
                 value={repoAQuery}
                 onChange={(e) => setRepoAQuery(e.target.value)}
                 placeholder="Repository A (owner/repo)"
-                className="bg-transparent border-none outline-none w-full text-foreground placeholder-muted-foreground text-sm"
+                className="bg-transparent border-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 focus-visible:outline-offset-2 w-full text-foreground placeholder-muted-foreground text-sm"
               />
               {repoAQuery.length > 0 && (
                 <button
@@ -197,13 +199,15 @@ function RepositoriesCompareContent() {
             </div>
             <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-border dark:border-white/10 rounded-xl px-4 py-3">
               <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
+              <label htmlFor="repository-b-search" className="sr-only">Repository B</label>
               <input
-                ref={repoBRef}
+                id="repository-b-search"
+                ref = {repoBRef}
                 type="text"
                 value={repoBQuery}
                 onChange={(e) => setRepoBQuery(e.target.value)}
                 placeholder="Repository B (owner/repo)"
-                className="bg-transparent border-none outline-none w-full text-foreground placeholder-muted-foreground text-sm"
+                className="bg-transparent border-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 focus-visible:outline-offset-2 w-full text-foreground placeholder-muted-foreground text-sm"
               />
               {repoBQuery.length > 0 && (
                 <button
