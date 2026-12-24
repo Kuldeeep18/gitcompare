@@ -15,7 +15,7 @@ export default function Home() {
       <div className="absolute top-0 left-1/4 -z-10 h-[500px] w-[500px] rounded-full bg-indigo-500/10 blur-[120px] dark:bg-indigo-500/5 animate-pulse" />
       <div className="absolute bottom-0 right-1/4 -z-10 h-[500px] w-[500px] rounded-full bg-purple-500/10 blur-[120px] dark:bg-purple-500/5 animate-pulse" />
 
-      <main className="container mx-auto px-4 py-20 flex-1 flex flex-col items-center justify-center text-center">
+      <div className="container mx-auto px-4 py-20 flex-1 flex flex-col items-center justify-center text-center">
         {/* Banner badge */}
         <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/20 bg-indigo-500/5 px-3 py-1 text-xs font-medium text-indigo-400 mb-8 animate-fade-in">
           <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 animate-pulse" />
@@ -75,7 +75,7 @@ export default function Home() {
           <h2 className="text-2xl md:text-3xl font-bold text-center mb-12">Platform Capabilities</h2>
           <FeatureShowcase />
         </div>
-      </main>
+      </div>
     </div>
   );
 }
