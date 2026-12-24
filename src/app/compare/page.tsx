@@ -154,19 +154,19 @@ function CompareContent() {
         <div className="flex flex-wrap items-center justify-center gap-3">
           <button
             onClick={handleAddToLeaderboard}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors"
           >
             <Plus className="h-4 w-4" /> Save to Leaderboard
           </button>
           <button
             onClick={handleShare}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors"
           >
             <Share2 className="h-4 w-4" /> Share URL
           </button>
           {(['md', 'json'] as const).map(format => (
             <button key={format} type="button" onClick={() => handleExportText(format)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors">
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors">
               <Download className="h-4 w-4" /> Export {format === 'md' ? 'Markdown' : 'JSON'}
             </button>
           ))}
