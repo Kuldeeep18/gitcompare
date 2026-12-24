@@ -23,9 +23,18 @@ describe('formatNumber', () => {
   });
 
   it('abbreviates millions, dropping a trailing .0', () => {
+    expect(formatNumber(999_950)).toBe('1M');
+    expect(formatNumber(999_999)).toBe('1M');
     expect(formatNumber(1_000_000)).toBe('1M');
     expect(formatNumber(2_500_000)).toBe('2.5M');
     expect(formatNumber(12_340_000)).toBe('12.3M');
+  });
+
+  it('handles negative numbers and non-finite inputs', () => {
+    expect(formatNumber(-1_500)).toBe('-1.5K');
+    expect(formatNumber(-999_950)).toBe('-1M');
+    expect(formatNumber(-1_200_000)).toBe('-1.2M');
+    expect(formatNumber(NaN)).toBe('NaN');
   });
 });
 
