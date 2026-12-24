@@ -3,7 +3,12 @@ import { DeveloperScore, AchievementBadge } from '@/types/analytics';
 import { GitHubRepo, LanguageBreakdown, ContributionsCollection } from '@/types/github';
 import { BADGE_DEFINITIONS, LANGUAGE_COLORS, SCORE_WEIGHTS } from './constants';
 
-export function calculateUserStats(repos: GitHubRepo[], contributions: ContributionsCollection | null, streak: number): UserStats {
+export function calculateUserStats(
+  repos: GitHubRepo[],
+  contributions: ContributionsCollection | null,
+  streak: number,
+  longestStreak: number = streak,
+): UserStats {
   const totalStars = repos.reduce((sum, r) => sum + r.stargazers_count, 0);
   const totalForks = repos.reduce((sum, r) => sum + r.forks_count, 0);
   const totalWatchers = repos.reduce((sum, r) => sum + r.watchers_count, 0);
@@ -21,6 +26,7 @@ export function calculateUserStats(repos: GitHubRepo[], contributions: Contribut
     accountAgeDays: 0, // Will be set by caller
     totalContributions: contributions?.contributionCalendar.totalContributions ?? 0,
     contributionStreak: streak,
+    longestStreak,
     totalPRs: contributions?.totalPullRequestContributions ?? 0,
     totalIssues: contributions?.totalIssueContributions ?? 0,
     reposContributedTo: contributions?.totalRepositoryContributions ?? 0,

@@ -53,6 +53,7 @@ export function makeStats(overrides: Partial<UserStats> = {}): UserStats {
     accountAgeDays: 0,
     totalContributions: 0,
     contributionStreak: 0,
+    longestStreak: 0,
     totalPRs: 0,
     totalIssues: 0,
     reposContributedTo: 0,
