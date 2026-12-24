@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { saveComparisonHistory } from '@/lib/comparison-history';
 import { ComparisonResult } from '@/types/comparison';
 
 interface UseComparisonReturn {
@@ -49,6 +50,7 @@ export function useComparison(): UseComparisonReturn {
       const data: ComparisonResult = await res.json();
       if (requestId === activeRequestIdRef.current) {
         setResult(data);
+        saveComparisonHistory(data.userA.user.login, data.userB.user.login);
       }
     } catch (err) {
       if ((err as { name?: string })?.name === 'AbortError') {
