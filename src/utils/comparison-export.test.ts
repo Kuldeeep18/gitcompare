@@ -62,6 +62,8 @@ describe('comparison export', () => {
 
   it('Markdown escapes table delimiters and HTML and preserves Unicode', () => {
     const output = formatComparisonMarkdown(fixture());
+    expect(output).toContain('| Profile | Language | Repos | Percentage |');
+    expect(output).toContain('| alice | C++ | 12 | 100 |');
     expect(output).toContain('A\\|B');
     expect(output).toContain('&lt;script&gt; Unicode café');
     expect(output).toContain('| followers | 0 | 0 |');

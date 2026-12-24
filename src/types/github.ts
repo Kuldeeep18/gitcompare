@@ -93,7 +93,9 @@ export interface GraphQLUser {
 
 export interface LanguageBreakdown {
   name: string;
+  /** Repository count (kept as `bytes` for backward compatibility). */
   bytes: number;
+  count?: number;
   percentage: number;
   color: string;
 }

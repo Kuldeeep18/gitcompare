@@ -56,9 +56,10 @@ export function formatComparisonMarkdown(result) {
   for (const key of Object.keys(a.stats)) {
     lines.push('| ' + key + ' | ' + cell(a.stats[key]) + ' | ' + cell(b.stats[key]) + ' |');
   }
-  lines.push('', '## Languages', '', '| Profile | Language | Bytes | Percentage |', '| --- | --- | --- | --- |');
+  lines.push('', '## Languages', '', '| Profile | Language | Repos | Percentage |', '| --- | --- | --- | --- |');
   for (const p of [a,b]) for (const l of p.languages) {
-    lines.push('| ' + [p.login,l.name,l.bytes,l.percentage].map(cell).join(' | ') + ' |');
+    const repoCount = l.count ?? l.bytes;
+    lines.push('| ' + [p.login,l.name,repoCount,l.percentage].map(cell).join(' | ') + ' |');
   }
   lines.push('', '## Insights', '', '| Title | Description | Winner |', '| --- | --- | --- |');
   for (const i of insights) lines.push('| ' + [i.title,i.description,i.winner].map(cell).join(' | ') + ' |');
