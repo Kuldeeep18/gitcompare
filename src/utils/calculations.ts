@@ -46,6 +46,7 @@ export function calculateLanguageBreakdown(repos: GitHubRepo[]): LanguageBreakdo
     .map(([name, count]) => ({
       name,
       bytes: count,
+      count,
       percentage: Math.round((count / total) * 1000) / 10,
       color: LANGUAGE_COLORS[name] || LANGUAGE_COLORS.default,
     }))
