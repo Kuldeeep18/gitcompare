@@ -40,7 +40,7 @@ export default function Home() {
         </div>
 
         {/* Dynamic Stats Row */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-24 w-full max-w-4xl border-t border-b border-white/5 py-8">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-24 w-full max-w-4xl border-t border-b border-border/60 dark:border-white/5 py-8">
           <div className="text-center">
             <p className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
               <AnimatedCounter value={1250} />+

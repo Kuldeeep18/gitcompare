@@ -41,7 +41,7 @@ export function StatsComparison({ result }: StatsComparisonProps) {
 
   return (
     <Tooltip.Provider delayDuration={300}>
-      <div className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-6">
+      <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6">
         <h3 className="text-xl font-bold mb-6">
           Head-to-Head Comparison
         </h3>
@@ -92,7 +92,7 @@ export function StatsComparison({ result }: StatsComparisonProps) {
                           side="top"
                           align="center"
                           sideOffset={6}
-                          className="z-50 max-w-xs rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-xs leading-relaxed text-white shadow-xl"
+                          className="z-50 max-w-xs rounded-lg border border-border dark:border-white/10 bg-slate-900 px-3 py-2 text-xs leading-relaxed text-white shadow-xl"
                         >
                           {description}
                           <Tooltip.Arrow className="fill-slate-900" />
@@ -116,7 +116,7 @@ export function StatsComparison({ result }: StatsComparisonProps) {
                   </span>
                 </div>
 
-                <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-white/5 flex">
+                <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-muted/60 dark:bg-white/5 flex">
                   <div
                     className="h-full transition-all duration-500 bg-gradient-to-r from-indigo-600 to-indigo-500"
                     style={{ width: `${pctA}%` }}

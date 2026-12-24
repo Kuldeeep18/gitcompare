@@ -48,7 +48,7 @@ export function SearchBar() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="relative group">
             <div className="absolute -inset-0.5 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-xl opacity-20 blur-sm group-focus-within:opacity-40 transition duration-300" />
-            <div className="relative flex items-center bg-card/60 backdrop-blur-md border border-white/10 rounded-xl px-4 py-3.5">
+            <div className="relative flex items-center bg-card/60 backdrop-blur-md border border-border dark:border-white/10 rounded-xl px-4 py-3.5">
               <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
               <input
                 ref={inputARef}
@@ -71,7 +71,7 @@ export function SearchBar() {
 
           <div className="relative group">
             <div className="absolute -inset-0.5 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-xl opacity-20 blur-sm group-focus-within:opacity-40 transition duration-300" />
-            <div className="relative flex items-center bg-card/60 backdrop-blur-md border border-white/10 rounded-xl px-4 py-3.5">
+            <div className="relative flex items-center bg-card/60 backdrop-blur-md border border-border dark:border-white/10 rounded-xl px-4 py-3.5">
               <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
               <input
                 ref={inputBRef}

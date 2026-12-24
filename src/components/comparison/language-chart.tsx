@@ -31,7 +31,7 @@ export function LanguageChart({ userA, userB }: LanguageChartProps) {
     const data = active ? payload?.[0]?.payload : undefined;
     if (data) {
       return (
-        <div className="rounded-lg border border-white/10 bg-background/95 backdrop-blur-md px-3 py-1.5 shadow-md">
+        <div className="rounded-lg border border-border dark:border-white/10 bg-background/95 backdrop-blur-md px-3 py-1.5 shadow-md">
           <p className="text-xs font-semibold" style={{ color: data.color }}>
             {data.name}: {data.value}%
           </p>
@@ -43,7 +43,7 @@ export function LanguageChart({ userA, userB }: LanguageChartProps) {
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-      <div className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-6 flex flex-col items-center">
+      <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6 flex flex-col items-center">
         <h4 className="text-lg font-bold mb-4 text-center">@{userA.user.login}&apos;s Top Languages</h4>
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
@@ -68,7 +68,7 @@ export function LanguageChart({ userA, userB }: LanguageChartProps) {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-6 flex flex-col items-center">
+      <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6 flex flex-col items-center">
         <h4 className="text-lg font-bold mb-4 text-center">@{userB.user.login}&apos;s Top Languages</h4>
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
