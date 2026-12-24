@@ -7,12 +7,22 @@ interface StatsComparisonProps {
 }
 
 const metricDescriptions: Record<string, string> = {
+  Followers:
+    'The total number of GitHub users who follow this user.',
   'Public Repositories':
     'The total number of public repositories owned by this GitHub user.',
   'Total Stars':
     'The total number of stars received across all public repositories.',
+  'Total Forks':
+    'The total number of forks made from this user\'s public repositories.',
+  Contributions:
+    'The total number of contributions recorded for this GitHub user.',
   'Max Streak':
     'The longest consecutive streak of days with recorded contributions.',
+  'Pull Requests':
+    'The total number of pull requests opened by this GitHub user.',
+  'Issues Created':
+    'The total number of issues opened by this GitHub user.',
 };
 
 export function StatsComparison({ result }: StatsComparisonProps) {
