@@ -29,7 +29,7 @@ describe('profile cache', () => {
     delete process.env.GITHUB_TOKEN;
 
     expect(getProfileCacheKey('  DivyaDev  ')).toBe(
-      'gitcompare:profile:v1:anonymous:divyadev'
+      'gitcompare:profile:v2:anonymous:divyadev'
     );
   });
 
@@ -37,7 +37,7 @@ describe('profile cache', () => {
     process.env.GITHUB_TOKEN = 'test-token';
 
     expect(getProfileCacheKey('DivyaDev')).toBe(
-      'gitcompare:profile:v1:authenticated:divyadev'
+      'gitcompare:profile:v2:authenticated:divyadev'
     );
   });
 
