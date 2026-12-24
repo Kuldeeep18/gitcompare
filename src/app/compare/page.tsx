@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, Suspense } from 'react';
+import { useEffect, useRef, Suspense, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useComparison } from '@/hooks/use-comparison';
 import { useLeaderboard } from '@/hooks/use-leaderboard';
@@ -24,6 +24,7 @@ function CompareContent() {
   const router = useRouter();
   const user1 = searchParams.get('user1');
   const user2 = searchParams.get('user2');
+  const [statusMessage, setStatusMessage] = useState<string>('');
 
   const { result, loading, error, compare } = useComparison();
   const { add } = useLeaderboard();
@@ -35,13 +36,22 @@ function CompareContent() {
     }
   }, [user1, user2, compare]);
 
+  useEffect(() => {
+    if (statusMessage !== '') {
+      const timer = setTimeout(() => {
+        setStatusMessage('');
+      }, 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [statusMessage]);
+
   const handleAddToLeaderboard = () => {
     if (!result) return;
     const entryA = createLeaderboardEntry(result.userA);
     const entryB = createLeaderboardEntry(result.userB);
     add(entryA);
     add(entryB);
-    alert('Both profiles added to local Leaderboard!');
+    setStatusMessage('Users added to leaderboard!');
   };
 
   const handleExportPDF = async () => {
@@ -56,7 +66,7 @@ function CompareContent() {
       pdf.save(`gitcompare-${user1}-vs-${user2}.pdf`);
     } catch (err) {
       console.error('Failed to export PDF:', err);
-      alert('Error generating PDF report.');
+      setStatusMessage('Failed to export PDF. Please try again.');
     }
   };
 
@@ -76,10 +86,14 @@ function CompareContent() {
     }
   };
 
-  const handleShare = () => {
+  const handleShare = async () => {
     if (typeof window === 'undefined') return;
-    navigator.clipboard.writeText(window.location.href);
-    alert('Comparison link copied to clipboard!');
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setStatusMessage('Comparison link copied to clipboard!');
+    } catch {
+      setStatusMessage('Could not copy the link. Please copy it from the address bar.');
+    }
   };
 
   if (!user1 || !user2) {
@@ -163,6 +177,14 @@ function CompareContent() {
             <Download className="h-4 w-4" /> Download PDF
           </button>
         </div>
+      </div>
+
+      <div aria-live="polite">
+        {statusMessage !== '' && (
+          <p className="text-sm text-muted-foreground border border-white/10 rounded-lg px-4 py-2 w-fit bg-muted">
+            {statusMessage}
+          </p>
+        )}
       </div>
 
       {/* Renders A4 report content target */}
