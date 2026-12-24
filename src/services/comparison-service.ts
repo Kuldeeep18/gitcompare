@@ -7,31 +7,48 @@ import { getUser, getUserRepos } from '@/lib/github-api';
 import { getUserContributions, calculateContributionStreak } from '@/lib/github-graphql';
 import { UserProfile, ComparisonResult, ComparisonInsight, MetricComparison } from '@/types/comparison';
 import { calculateUserStats, calculateLanguageBreakdown } from '@/utils/calculations';
-import { getDaysBetween } from '@/utils/format';
+import { formatNumber, getDaysBetween } from '@/utils/format';
 
-export async function fetchUserProfile(username: string): Promise<UserProfile> {
-  const cacheKey = getProfileCacheKey(username);
+const inFlightProfiles = new Map<string, Promise<UserProfile>>();
 
+async function loadUserProfile(username: string, cacheKey: string): Promise<UserProfile> {
   const cachedProfile = await getCachedProfile<UserProfile>(cacheKey);
-
   if (cachedProfile) {
     return cachedProfile;
   }
 
-  const [user, repos] = await Promise.all([
-    getUser(username),
-    getUserRepos(username),
-  ]);
+  const hasToken = Boolean(process.env.GITHUB_TOKEN?.trim());
 
   let contributions = null;
   let streak = 0;
+  let graphqlFailed = false;
 
-  try {
-    const graphqlData = await getUserContributions(username);
-    contributions = graphqlData.contributionsCollection;
-    streak = calculateContributionStreak(contributions);
-  } catch {
-    console.warn(`Could not fetch contribution data for ${username} (requires GITHUB_TOKEN)`);
+  const graphqlPromise = hasToken
+    ? getUserContributions(username)
+        .then((data) => ({ ok: true as const, data }))
+        .catch((err: unknown) => ({ ok: false as const, error: err }))
+    : Promise.resolve(null);
+
+  const [user, repos, graphqlOutcome] = await Promise.all([
+    getUser(username),
+    getUserRepos(username),
+    graphqlPromise,
+  ]);
+
+  if (!hasToken) {
+    console.warn(`Skipping GraphQL contribution fetch for ${username}: GITHUB_TOKEN is not configured`);
+  } else if (graphqlOutcome) {
+    if (graphqlOutcome.ok) {
+      contributions = graphqlOutcome.data.contributionsCollection;
+      streak = calculateContributionStreak(contributions);
+    } else {
+      graphqlFailed = true;
+      const reason =
+        graphqlOutcome.error instanceof Error
+          ? graphqlOutcome.error.message
+          : String(graphqlOutcome.error);
+      console.warn(`Could not fetch contribution data for ${username}: ${reason}`);
+    }
   }
 
   const stats = calculateUserStats(repos, contributions, streak);
@@ -46,9 +63,26 @@ export async function fetchUserProfile(username: string): Promise<UserProfile> {
     stats,
   };
 
-  await setCachedProfile(cacheKey, profile);
+  if (!graphqlFailed) {
+    await setCachedProfile(cacheKey, profile);
+  }
 
   return profile;
+}
+
+export async function fetchUserProfile(username: string): Promise<UserProfile> {
+  const cacheKey = getProfileCacheKey(username);
+  const existing = inFlightProfiles.get(cacheKey);
+  if (existing) {
+    return existing;
+  }
+
+  const promise = loadUserProfile(username, cacheKey).finally(() => {
+    inFlightProfiles.delete(cacheKey);
+  });
+  inFlightProfiles.set(cacheKey, promise);
+
+  return promise;
 }
 export async function compareUsers(usernameA: string, usernameB: string): Promise<ComparisonResult> {
   const [userA, userB] = await Promise.all([
@@ -67,12 +101,15 @@ export async function compareUsers(usernameA: string, usernameB: string): Promis
     { label: 'Issues', valueA: userA.stats.totalIssues, valueB: userB.stats.totalIssues },
   ];
 
+  const canonicalA = userA.user.login || usernameA;
+  const canonicalB = userB.user.login || usernameB;
+
   const winner = metrics.map(m => ({
     category: m.label,
-    winner: m.valueA > m.valueB ? usernameA : m.valueB > m.valueA ? usernameB : 'tie',
+    winner: m.valueA > m.valueB ? canonicalA : m.valueB > m.valueA ? canonicalB : 'tie',
   }));
 
-  const insights = generateInsights(userA, userB, usernameA, usernameB);
+  const insights = generateInsights(userA, userB, canonicalA, canonicalB);
 
   return { userA, userB, insights, winner };
 }
@@ -91,7 +128,7 @@ function generateInsights(
     const starDiff = Math.abs(userA.stats.totalStars - userB.stats.totalStars);
     insights.push({
       title: 'Star Power',
-      description: `${starWinner} has ${starDiff} more stars across their repositories`,
+      description: `${starWinner} has ${formatNumber(starDiff)} more stars across their repositories`,
       winner: userA.stats.totalStars > userB.stats.totalStars ? 'A' : 'B',
       icon: '⭐',
     });
@@ -102,7 +139,7 @@ function generateInsights(
     const contribWinner = userA.stats.totalContributions > userB.stats.totalContributions ? nameA : nameB;
     insights.push({
       title: 'Most Active Developer',
-      description: `${contribWinner} is more active with ${Math.max(userA.stats.totalContributions, userB.stats.totalContributions)} contributions`,
+      description: `${contribWinner} is more active with ${formatNumber(Math.max(userA.stats.totalContributions, userB.stats.totalContributions))} contributions`,
       winner: userA.stats.totalContributions > userB.stats.totalContributions ? 'A' : 'B',
       icon: '🔥',
     });
@@ -113,7 +150,7 @@ function generateInsights(
     const langWinner = userA.languages.length > userB.languages.length ? nameA : nameB;
     insights.push({
       title: 'Language Diversity',
-      description: `${langWinner} is more diverse, using ${Math.max(userA.languages.length, userB.languages.length)} languages`,
+      description: `${langWinner} is more diverse, using ${formatNumber(Math.max(userA.languages.length, userB.languages.length))} languages`,
       winner: userA.languages.length > userB.languages.length ? 'A' : 'B',
       icon: '🌐',
     });
@@ -137,7 +174,7 @@ function generateInsights(
     const streakWinner = userA.stats.contributionStreak > userB.stats.contributionStreak ? nameA : nameB;
     insights.push({
       title: 'Consistency King',
-      description: `${streakWinner} has a ${Math.max(userA.stats.contributionStreak, userB.stats.contributionStreak)}-day streak`,
+      description: `${streakWinner} has a ${formatNumber(Math.max(userA.stats.contributionStreak, userB.stats.contributionStreak))}-day streak`,
       winner: userA.stats.contributionStreak > userB.stats.contributionStreak ? 'A' : 'B',
       icon: '📈',
     });
