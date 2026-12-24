@@ -1,7 +1,7 @@
 import { UserProfile, UserStats } from '@/types/comparison';
 import { DeveloperScore, AchievementBadge } from '@/types/analytics';
 import { GitHubRepo, LanguageBreakdown, ContributionsCollection } from '@/types/github';
-import { BADGE_DEFINITIONS, LANGUAGE_COLORS } from './constants';
+import { BADGE_DEFINITIONS, LANGUAGE_COLORS, SCORE_WEIGHTS } from './constants';
 
 export function calculateUserStats(repos: GitHubRepo[], contributions: ContributionsCollection | null, streak: number): UserStats {
   const totalStars = repos.reduce((sum, r) => sum + r.stargazers_count, 0);
@@ -64,7 +64,12 @@ export function calculateDeveloperScore(profile: UserProfile): DeveloperScore {
   const growth = Math.min(100, (profile.user.public_repos / 20) * 40 + (stats.reposContributedTo / 10) * 60);
   
   const overall = Math.round(
-    code * 0.25 + community * 0.15 + consistency * 0.25 + diversity * 0.1 + impact * 0.15 + growth * 0.1
+    code * SCORE_WEIGHTS.code +
+      community * SCORE_WEIGHTS.community +
+      consistency * SCORE_WEIGHTS.consistency +
+      diversity * SCORE_WEIGHTS.diversity +
+      impact * SCORE_WEIGHTS.impact +
+      growth * SCORE_WEIGHTS.growth
   );
   
   return {
