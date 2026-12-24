@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   calculateBadges,
   calculateDeveloperScore,
@@ -6,6 +7,7 @@ import {
   calculateUserStats,
 } from './calculations';
 import { LANGUAGE_COLORS } from './constants';
+import { SCORE_WEIGHTS } from './constants';
 import { makeContributions, makeLanguages, makeProfile, makeRepo } from '@/test/factories';
 
 describe('calculateUserStats', () => {
@@ -200,5 +202,22 @@ describe('calculateBadges', () => {
     // No stars, so the two star badges stay unearned.
     expect(earned).not.toContain('star-collector');
     expect(earned).not.toContain('star-magnet');
+  });
+});
+
+describe('SCORE_WEIGHTS', () => {
+  it('keys match the six dimensions used in calculateDeveloperScore', () => {
+    expect(Object.keys(SCORE_WEIGHTS)).toEqual(['code', 'community', 'consistency', 'diversity', 'impact', 'growth']);
+  });
+
+  it('values sum to 1', () => {
+    const total = Object.values(SCORE_WEIGHTS).reduce((sum, val) => sum + val, 0);
+    expect(total).toBe(1);
+  });
+});
+
+describe('Jupyter Notebook color', () => {
+  it('resolves to #DA5B0B', () => {
+    expect(LANGUAGE_COLORS['Jupyter Notebook']).toBe('#DA5B0B');
   });
 });
