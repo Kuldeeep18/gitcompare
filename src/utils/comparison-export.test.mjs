@@ -22,6 +22,11 @@ test('JSON is deterministic and excludes private fields', () => {
   assert.doesNotMatch(output, /private@example|secret/);
   assert.equal(output, formatComparisonJSON(input));
 });
+test('Markdown language table labels the count column as repositories, not bytes', () => {
+  const output = formatComparisonMarkdown(fixture());
+  const languageHeader = output.split('\n').find(line => line.startsWith('| Profile | Language |'));
+  assert.equal(languageHeader, '| Profile | Language | Repos | Percentage |');
+});
 test('Markdown escapes table delimiters and HTML and preserves Unicode', () => {
   const output = formatComparisonMarkdown(fixture());
   assert.ok(output.includes('A\\|B'));
