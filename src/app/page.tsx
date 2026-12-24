@@ -1,3 +1,4 @@
+import { ComparisonHistory } from '@/components/landing/comparison-history';
 import { SearchBar } from '@/components/landing/search-bar';
 import { FeatureShowcase } from '@/components/landing/feature-showcase';
 import { AnimatedCounter } from '@/components/shared/animated-counter';
@@ -35,9 +36,11 @@ export default function Home() {
         </p>
 
         {/* Search Bar Section */}
-        <div className="mb-24 w-full">
+        <div className="mb-10 w-full">
           <SearchBar />
         </div>
+
+        <ComparisonHistory />
 
         {/* Dynamic Stats Row */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-24 w-full max-w-4xl border-t border-b border-border/60 dark:border-white/5 py-8">
