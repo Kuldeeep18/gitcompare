@@ -32,6 +32,8 @@ export interface GitHubRepo {
   size: number;
   stargazers_count: number;
   watchers_count: number;
+  // The user repositories endpoint does not provide subscribers_count.
+  subscribers_count?: number;
   language: string | null;
   forks_count: number;
   open_issues_count: number;
@@ -77,23 +79,14 @@ export interface GraphQLUser {
   bio: string | null;
   followers: { totalCount: number };
   following: { totalCount: number };
-  repositories: {
-    totalCount: number;
-    nodes: {
-      name: string;
-      description: string | null;
-      stargazerCount: number;
-      forkCount: number;
-      primaryLanguage: { name: string; color: string } | null;
-      url: string;
-    }[];
-  };
   contributionsCollection: ContributionsCollection;
 }
 
 export interface LanguageBreakdown {
   name: string;
+  /** Repository count (kept as `bytes` for backward compatibility). */
   bytes: number;
+  count?: number;
   percentage: number;
   color: string;
 }
