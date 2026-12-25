@@ -14,6 +14,7 @@ function profile(p) {
       accountAgeDays: stats.accountAgeDays,
       totalContributions: p.contributions ? stats.totalContributions : null,
       contributionStreak: p.contributions ? stats.contributionStreak : null,
+      longestStreak: p.contributions ? stats.longestStreak : null,
       totalPRs: p.contributions ? stats.totalPRs : null,
       totalIssues: p.contributions ? stats.totalIssues : null,
       reposContributedTo: p.contributions ? stats.reposContributedTo : null,
@@ -56,9 +57,10 @@ export function formatComparisonMarkdown(result) {
   for (const key of Object.keys(a.stats)) {
     lines.push('| ' + key + ' | ' + cell(a.stats[key]) + ' | ' + cell(b.stats[key]) + ' |');
   }
-  lines.push('', '## Languages', '', '| Profile | Language | Bytes | Percentage |', '| --- | --- | --- | --- |');
+  lines.push('', '## Languages', '', '| Profile | Language | Repos | Percentage |', '| --- | --- | --- | --- |');
   for (const p of [a,b]) for (const l of p.languages) {
-    lines.push('| ' + [p.login,l.name,l.bytes,l.percentage].map(cell).join(' | ') + ' |');
+    const repoCount = l.count ?? l.bytes;
+    lines.push('| ' + [p.login,l.name,repoCount,l.percentage].map(cell).join(' | ') + ' |');
   }
   lines.push('', '## Insights', '', '| Title | Description | Winner |', '| --- | --- | --- |');
   for (const i of insights) lines.push('| ' + [i.title,i.description,i.winner].map(cell).join(' | ') + ' |');

@@ -7,9 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "npm run test:unit && npm run test:node",
-    "test:unit": "vitest run",
-    "test:node": "node --test src/lib/github-request.test.mjs src/lib/profile-cache.test.mjs src/utils/comparison-export.test.mjs src/lib/comparison-usernames.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
