@@ -34,6 +34,7 @@ export interface RepoDetails {
   stargazers_count: number;
   forks_count: number;
   watchers_count: number;
+  subscribers_count?: number;
   open_issues_count: number;
   size: number;
   language: string | null;
@@ -112,7 +113,7 @@ export function RepoSummaryCard({ repo, accent }: RepoSummaryCardProps) {
         </div>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Eye className="h-4 w-4 text-purple-600 dark:text-purple-400 shrink-0" />
-          <span>{formatNumber(repo.watchers_count)} watchers</span>
+          <span>{formatNumber(repo.subscribers_count ?? repo.watchers_count)} watchers</span>
         </div>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400 shrink-0" />
