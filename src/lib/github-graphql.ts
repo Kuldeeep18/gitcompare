@@ -51,20 +51,6 @@ query($userName: String!) {
     bio
     followers { totalCount }
     following { totalCount }
-    repositories(first: 100, orderBy: {field: STARGAZERS, direction: DESC}, ownerAffiliations: OWNER) {
-      totalCount
-      nodes {
-        name
-        description
-        stargazerCount
-        forkCount
-        primaryLanguage {
-          name
-          color
-        }
-        url
-      }
-    }
     contributionsCollection {
       totalCommitContributions
       totalPullRequestContributions
