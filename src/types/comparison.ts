@@ -22,6 +22,8 @@ export interface UserStats {
   totalPRs: number;
   totalIssues: number;
   reposContributedTo: number;
+  reposScanned: number;
+  reposTruncated: boolean;
 }
 
 export interface ComparisonResult {

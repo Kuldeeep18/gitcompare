@@ -8,11 +8,12 @@ import { getUserContributions, calculateContributionStreak, calculateLongestStre
 import { UserProfile, ComparisonResult, ComparisonInsight, MetricComparison } from '@/types/comparison';
 import { calculateUserStats, calculateLanguageBreakdown } from '@/utils/calculations';
 import { formatNumber, getDaysBetween } from '@/utils/format';
+import { getProfileRepoScan } from '@/utils/repository-highlights';
 
 const inFlightProfiles = new Map<string, Promise<UserProfile>>();
 
 function ensureLongestStreak(profile: UserProfile): UserProfile {
-  if (Number.isFinite(profile.stats?.longestStreak)) {
+  if (Number.isFinite(profile.stats?.longestStreak) && Number.isFinite(profile.stats?.reposScanned)) {
     return profile;
   }
 
@@ -26,7 +27,8 @@ function ensureLongestStreak(profile: UserProfile): UserProfile {
     ...profile,
     stats: {
       ...profile.stats,
-      longestStreak,
+      longestStreak: Number.isFinite(profile.stats?.longestStreak) ? profile.stats.longestStreak : longestStreak,
+      ...getProfileRepoScan(profile),
     },
   };
 }
@@ -73,7 +75,7 @@ async function loadUserProfile(username: string, cacheKey: string): Promise<User
     }
   }
 
-  const stats = calculateUserStats(repos, contributions, streak, longestStreak);
+  const stats = calculateUserStats(repos, contributions, streak, longestStreak, user.public_repos);
   stats.accountAgeDays = getDaysBetween(user.created_at, new Date().toISOString());
   const languages = calculateLanguageBreakdown(repos);
 

@@ -5,6 +5,7 @@ import { Search, Award, BarChart2, X } from 'lucide-react';
 import { ComparisonSkeleton } from '@/components/shared/loading-skeleton';
 import { getAnalytics } from '@/services/analytics-service';
 import { UserProfile } from '@/types/comparison';
+import { RepositoryHighlights } from '@/components/comparison/repository-highlights';
 
 export default function AnalyticsPage() {
   const [username, setUsername] = useState('');
@@ -116,6 +117,8 @@ export default function AnalyticsPage() {
               </div>
             ))}
           </div>
+
+          <RepositoryHighlights profile={profile} />
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Scorecard breakdown */}
