@@ -77,17 +77,6 @@ export interface GraphQLUser {
   bio: string | null;
   followers: { totalCount: number };
   following: { totalCount: number };
-  repositories: {
-    totalCount: number;
-    nodes: {
-      name: string;
-      description: string | null;
-      stargazerCount: number;
-      forkCount: number;
-      primaryLanguage: { name: string; color: string } | null;
-      url: string;
-    }[];
-  };
   contributionsCollection: ContributionsCollection;
 }
 
