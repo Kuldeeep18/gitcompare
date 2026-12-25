@@ -37,13 +37,13 @@ function stubGitHub(handlers: {
   details?: () => Response;
   release?: () => Response;
   languages?: () => Response;
-  contributors?: () => Response;
+  contributors?: (url: string) => Response;
 }) {
   const fn = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.endsWith('/releases/latest')) return (handlers.release ?? (() => json({ tag_name: 'v19.0.0', published_at: '2025-12-01T00:00:00Z' })))();
     if (url.endsWith('/languages')) return (handlers.languages ?? (() => json({ JavaScript: 100 })))();
-    if (url.includes('/contributors')) return (handlers.contributors ?? (() => json([{ login: 'a' }])))();
+    if (url.includes('/contributors')) return (handlers.contributors ?? (() => json([{ login: 'a' }])))(url);
     return (handlers.details ?? (() => json(repoPayload)))();
   });
   globalThis.fetch = fn as unknown as typeof fetch;
@@ -117,6 +117,26 @@ describe('GET /api/github/repos health signals', () => {
       defaultBranch: 'master',
       releaseStatus: 'none',
     });
+  });
+
+  it('counts more than 30 contributors from the Link header', async () => {
+    const page = 'https://api.github.com/repositories/1/contributors?per_page=1&page=';
+    stubGitHub({
+      contributors: (url) =>
+        url.endsWith('per_page=1')
+          ? json([{ login: 'a' }], 200, { link: `<${page}2>; rel="next", <${page}410>; rel="last"` })
+          : json(Array.from({ length: 30 }, (_, i) => ({ login: `user${i}` }))),
+    });
+    const body = await (await GET(request('facebook/react'))).json();
+    expect(body.contributorCount).toBe(410);
+    expect(body.topContributors).toHaveLength(10);
+  });
+
+  it('reports zero contributors for an empty repository', async () => {
+    stubGitHub({ contributors: () => new Response(null, { status: 204 }) });
+    const res = await GET(request('octo/empty'));
+    expect(res.status).toBe(200);
+    expect((await res.json()).contributorCount).toBe(0);
   });
 
   it('still succeeds when contributors cannot be listed', async () => {
