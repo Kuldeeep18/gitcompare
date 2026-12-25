@@ -19,7 +19,12 @@ import { Download, Share2, Plus, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
-import { formatComparisonJSON, formatComparisonMarkdown } from '@/utils/comparison-export.mjs';
+import {
+  comparisonExportFilename,
+  formatComparisonJSON,
+  formatComparisonMarkdown,
+} from '@/utils/comparison-export';
+import { downloadTextFile } from '@/utils/leaderboard-export';
 import { calculatePdfPageLayout, safeFilenamePart } from '@/utils/pdf-pagination';
 
 function CompareContent() {
@@ -148,16 +153,16 @@ function CompareContent() {
 
   const handleExportText = (format: 'md' | 'json') => {
     if (!result) return;
-    const content = format === 'md' ? formatComparisonMarkdown(result) : formatComparisonJSON(result);
-    const blob = new Blob([content], { type: format === 'md' ? 'text/markdown;charset=utf-8' : 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `gitcompare-${safeFilenamePart(result.userA.user.login)}-vs-${safeFilenamePart(result.userB.user.login)}.${format}`;
-    document.body.appendChild(link);
-    try { link.click(); } finally {
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const label = format === 'md' ? 'Markdown' : 'JSON';
+    try {
+      const content = format === 'md' ? formatComparisonMarkdown(result) : formatComparisonJSON(result);
+      const mimeType = format === 'md' ? 'text/markdown;charset=utf-8' : 'application/json;charset=utf-8';
+      const filename = comparisonExportFilename(result.userA.user.login, result.userB.user.login, format);
+      downloadTextFile(filename, content, mimeType);
+      setStatusMessage(`${label} report downloaded!`);
+    } catch (err) {
+      console.error(`Failed to export ${label}:`, err);
+      setStatusMessage(`Failed to export ${label}. Please try again.`);
     }
   };
 
