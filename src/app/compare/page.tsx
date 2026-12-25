@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, Suspense, useState } from 'react';
+import { useEffect, useRef, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useComparison } from '@/hooks/use-comparison';
 import { useLeaderboard } from '@/hooks/use-leaderboard';
@@ -20,6 +20,7 @@ import Link from 'next/link';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { formatComparisonJSON, formatComparisonMarkdown } from '@/utils/comparison-export.mjs';
+import { calculatePdfPageLayout, safeFilenamePart } from '@/utils/pdf-pagination';
 
 function CompareContent() {
   const searchParams = useSearchParams();
@@ -31,6 +32,7 @@ function CompareContent() {
   const { result, loading, error, compare } = useComparison();
   const { add } = useLeaderboard();
   const reportRef = useRef<HTMLDivElement>(null);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   useEffect(() => {
     if (user1 && user2) {
@@ -57,18 +59,90 @@ function CompareContent() {
   };
 
   const handleExportPDF = async () => {
-    if (!reportRef.current) return;
+    if (!reportRef.current || !result || exportingPdf) return;
+    setExportingPdf(true);
     try {
-      const canvas = await html2canvas(reportRef.current, { scale: 2, useCORS: true });
-      const imgData = canvas.toDataURL('image/png');
+      const computedBg =
+        typeof window !== 'undefined'
+          ? window.getComputedStyle(reportRef.current).backgroundColor ||
+            window.getComputedStyle(document.body).backgroundColor
+          : '#09090b';
+      const backgroundColor =
+        computedBg && computedBg !== 'rgba(0, 0, 0, 0)' && computedBg !== 'transparent'
+          ? computedBg
+          : '#09090b';
+
+      const canvas = await html2canvas(reportRef.current, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor,
+      });
+
+      const layout = calculatePdfPageLayout(canvas.width, canvas.height);
       const pdf = new jsPDF('p', 'mm', 'a4');
-      const imgWidth = 210;
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
-      pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
-      pdf.save(`gitcompare-${user1}-vs-${user2}.pdf`);
+      const sliceCanvas = document.createElement('canvas');
+      sliceCanvas.width = canvas.width;
+      const sliceCtx = sliceCanvas.getContext('2d');
+
+      const rgbMatch = backgroundColor.match(/\d+/g);
+      const [bgR, bgG, bgB] =
+        rgbMatch && rgbMatch.length >= 3
+          ? [Number(rgbMatch[0]), Number(rgbMatch[1]), Number(rgbMatch[2])]
+          : [9, 9, 11];
+      const isDark = (bgR * 299 + bgG * 587 + bgB * 114) / 1000 < 128;
+
+      for (let i = 0; i < layout.pages.length; i++) {
+        const slice = layout.pages[i];
+        if (i > 0) pdf.addPage();
+
+        pdf.setFillColor(bgR, bgG, bgB);
+        pdf.rect(0, 0, layout.pageWidthMm, layout.pageHeightMm, 'F');
+
+        sliceCanvas.height = slice.sourceHeight;
+        if (sliceCtx) {
+          sliceCtx.fillStyle = backgroundColor;
+          sliceCtx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+          sliceCtx.drawImage(
+            canvas,
+            0,
+            slice.sourceY,
+            canvas.width,
+            slice.sourceHeight,
+            0,
+            0,
+            canvas.width,
+            slice.sourceHeight
+          );
+        }
+
+        const pageImgData = sliceCanvas.toDataURL('image/png');
+        pdf.addImage(
+          pageImgData,
+          'PNG',
+          slice.renderXMm,
+          slice.renderYMm,
+          slice.renderWidthMm,
+          slice.renderHeightMm
+        );
+
+        pdf.setFontSize(9);
+        pdf.setTextColor(isDark ? 161 : 100, isDark ? 161 : 116, isDark ? 170 : 139);
+        pdf.text(
+          `Page ${slice.pageNumber} of ${slice.totalPages}`,
+          layout.pageWidthMm / 2,
+          layout.pageHeightMm - layout.marginMm / 2,
+          { align: 'center' }
+        );
+      }
+
+      const loginA = safeFilenamePart(result.userA.user.login);
+      const loginB = safeFilenamePart(result.userB.user.login);
+      pdf.save(`gitcompare-${loginA}-vs-${loginB}.pdf`);
     } catch (err) {
       console.error('Failed to export PDF:', err);
       setStatusMessage('Failed to export PDF. Please try again.');
+    } finally {
+      setExportingPdf(false);
     }
   };
 
@@ -76,11 +150,10 @@ function CompareContent() {
     if (!result) return;
     const content = format === 'md' ? formatComparisonMarkdown(result) : formatComparisonJSON(result);
     const blob = new Blob([content], { type: format === 'md' ? 'text/markdown;charset=utf-8' : 'application/json;charset=utf-8' });
-    const safe = (name: string) => name.replace(/[^a-zA-Z0-9-]/g, '_');
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `gitcompare-${safe(result.userA.user.login)}-vs-${safe(result.userB.user.login)}.${format}`;
+    link.download = `gitcompare-${safeFilenamePart(result.userA.user.login)}-vs-${safeFilenamePart(result.userB.user.login)}.${format}`;
     document.body.appendChild(link);
     try { link.click(); } finally {
       link.remove();
@@ -173,10 +246,12 @@ function CompareContent() {
             </button>
           ))}
           <button
+            type="button"
             onClick={handleExportPDF}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-purple-600 px-4 py-2 text-sm font-semibold text-white transition-all hover:shadow-lg hover:shadow-indigo-500/25 hover:-translate-y-0.5"
+            disabled={exportingPdf}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-purple-600 px-4 py-2 text-sm font-semibold text-white transition-all hover:shadow-lg hover:shadow-indigo-500/25 hover:-translate-y-0.5 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0"
           >
-            <Download className="h-4 w-4" /> Download PDF
+            <Download className="h-4 w-4" /> {exportingPdf ? 'Exporting PDF...' : 'Download PDF'}
           </button>
         </div>
       </div>
