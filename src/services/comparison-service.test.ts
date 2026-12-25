@@ -50,7 +50,6 @@ describe('fetchUserProfile & compareUsers', () => {
       bio: null,
       followers: { totalCount: 10 },
       following: { totalCount: 1 },
-      repositories: { totalCount: 1, nodes: [] },
       contributionsCollection: makeContributions({
         contributionCalendar: {
           totalContributions: 42,
@@ -133,7 +132,6 @@ describe('fetchUserProfile & compareUsers', () => {
       bio: null,
       followers: { totalCount: 10 },
       following: { totalCount: 1 },
-      repositories: { totalCount: 1, nodes: [] },
       contributionsCollection: makeContributions({
         contributionCalendar: {
           totalContributions: u.toLowerCase() === 'alice' ? 2500 : 300,
