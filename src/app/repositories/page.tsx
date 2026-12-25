@@ -151,7 +151,11 @@ function RepositoriesCompareContent() {
     ? [
         { name: 'Stars', A: result.repoA.stargazers_count, B: result.repoB.stargazers_count },
         { name: 'Forks', A: result.repoA.forks_count, B: result.repoB.forks_count },
-        { name: 'Watchers', A: result.repoA.watchers_count, B: result.repoB.watchers_count },
+        {
+          name: 'Watchers',
+          A: result.repoA.subscribers_count ?? result.repoA.watchers_count,
+          B: result.repoB.subscribers_count ?? result.repoB.watchers_count,
+        },
         { name: 'Issues', A: result.repoA.open_issues_count, B: result.repoB.open_issues_count },
       ]
     : [];
