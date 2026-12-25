@@ -18,7 +18,7 @@ function getHeaders(): HeadersInit {
   return headers;
 }
 
-async function fetchGitHub<T>(endpoint: string, options?: { revalidate?: number }): Promise<T> {
+async function requestGitHub(endpoint: string, options?: { revalidate?: number }): Promise<Response> {
   const url = `${GITHUB_API_BASE}${endpoint}`;
   
   const res = await fetchGitHubWithTimeout(url, {
@@ -37,6 +37,11 @@ async function fetchGitHub<T>(endpoint: string, options?: { revalidate?: number 
     throw new Error(`GitHub API error: ${res.status} ${res.statusText}`);
   }
   
+  return res;
+}
+
+async function fetchGitHub<T>(endpoint: string, options?: { revalidate?: number }): Promise<T> {
+  const res = await requestGitHub(endpoint, options);
   return res.json();
 }
 
@@ -72,6 +77,18 @@ export async function getRepoLanguages(owner: string, repo: string): Promise<Rep
 
 export async function getRepoContributors(owner: string, repo: string): Promise<{ login: string; contributions: number; avatar_url: string }[]> {
   return fetchGitHub(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contributors?per_page=30`);
+}
+
+export function parseLastPageFromLinkHeader(header: string | null): number | null {
+  const page = header?.match(/[?&]page=(\d+)[^>]*>;\s*rel="last"/)?.[1];
+  return page ? Number(page) : null;
+}
+
+export async function getRepoContributorCount(owner: string, repo: string): Promise<number> {
+  // With one result per page, the last page number is the total count.
+  const res = await requestGitHub(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contributors?per_page=1`);
+  if (res.status === 204) return 0; // empty repository
+  return parseLastPageFromLinkHeader(res.headers.get('link')) ?? (await res.json()).length;
 }
 
 export async function getRateLimit(): Promise<{ rate: { limit: number; remaining: number; reset: number } }> {
