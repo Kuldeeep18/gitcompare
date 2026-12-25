@@ -32,6 +32,8 @@ export interface GitHubRepo {
   size: number;
   stargazers_count: number;
   watchers_count: number;
+  // The user repositories endpoint does not provide subscribers_count.
+  subscribers_count?: number;
   language: string | null;
   forks_count: number;
   open_issues_count: number;

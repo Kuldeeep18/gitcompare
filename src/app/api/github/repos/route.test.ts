@@ -23,6 +23,7 @@ const repoPayload = {
   stargazers_count: 100,
   forks_count: 10,
   watchers_count: 5,
+  subscribers_count: 7,
   open_issues_count: 3,
   license: { key: 'mit', name: 'MIT License', spdx_id: 'MIT' },
   topics: ['react', 'ui'],
@@ -63,6 +64,7 @@ describe('GET /api/github/repos health signals', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.full_name).toBe('facebook/react');
+    expect(body.subscribers_count).toBe(7);
     expect(body.languageBreakdown).toEqual({ JavaScript: 100 });
     expect(body.contributorCount).toBe(1);
     expect(body.health).toEqual({
