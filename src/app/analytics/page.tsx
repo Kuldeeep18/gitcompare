@@ -33,8 +33,6 @@ export default function AnalyticsPage() {
   const fetchAnalytics = async (targetUsername: string) => {
     const query = targetUsername.trim();
     setValidationError(null);
-    setError(null);
-    setProfile(null);
 
     if (!query) {
       setValidationError('Please specify a GitHub username');
@@ -46,6 +44,8 @@ export default function AnalyticsPage() {
     abortControllerRef.current = controller;
 
     setLastQuery(query);
+    setError(null);
+    setProfile(null);
     setLoading(true);
 
     try {
@@ -94,10 +94,12 @@ export default function AnalyticsPage() {
       </div>
 
       <div className="max-w-md mx-auto mb-12">
-        <form onSubmit={handleFetchAnalytics} className="flex gap-2">
+        <form onSubmit={handleSubmit} className="flex gap-2">
           <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-border dark:border-white/10 rounded-xl px-4 py-3 flex-1">
-            <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0"/>
-            <label htmlFor="github-username" className="sr-only">GitHub username</label>
+            <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
+            <label htmlFor="github-username" className="sr-only">
+              GitHub username
+            </label>
             <input
               id="github-username"
               ref={inputUsernameRef}
@@ -108,13 +110,15 @@ export default function AnalyticsPage() {
               className="bg-transparent border-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 focus-visible:outline-offset-2 w-full text-foreground placeholder-muted-foreground text-sm"
             />
             {username.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleClearUser}
-                  aria-label="Clear GitHub username"
-                  className="ml-2 text-muted-foreground hover:text-foreground transition-colors shrink-0">
-                  <X className="h-4 w-4" />
-                </button>)}
+              <button
+                type="button"
+                onClick={handleClearUser}
+                aria-label="Clear GitHub username"
+                className="ml-2 text-muted-foreground hover:text-foreground transition-colors shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
           <button
             type="submit"
@@ -212,3 +216,4 @@ export default function AnalyticsPage() {
     </div>
   );
 }
+
