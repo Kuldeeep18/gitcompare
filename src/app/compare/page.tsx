@@ -7,6 +7,8 @@ import { useLeaderboard } from '@/hooks/use-leaderboard';
 import { createLeaderboardEntry } from '@/services/analytics-service';
 import { ProfileCard } from '@/components/comparison/profile-card';
 import { StatsComparison } from '@/components/comparison/stats-comparison';
+import { RepositoryHighlights } from '@/components/comparison/repository-highlights';
+import { getInsightWinnerBadge } from '@/utils/repository-highlights';
 import { LanguageChart } from '@/components/comparison/language-chart';
 import { ContributionHeatmap } from '@/components/comparison/contribution-heatmap';
 import { RadarChart } from '@/components/comparison/radar-chart';
@@ -196,20 +198,31 @@ function CompareContent() {
           <ProfileCard profile={result.userB} position="right" />
         </div>
 
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <RepositoryHighlights profile={result.userA} />
+          <RepositoryHighlights profile={result.userB} />
+        </div>
+
         {/* Dynamic insights alert block */}
         {result.insights.length > 0 && (
           <div className="rounded-2xl border border-indigo-500/10 bg-indigo-500/5 p-6 space-y-3">
             <h4 className="text-sm font-bold uppercase tracking-wider text-indigo-400">Platform Insights</h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {result.insights.map((insight, i) => (
+              {result.insights.map((insight, i) => {
+                const badge = getInsightWinnerBadge(insight.winner, result.userA.user.login, result.userB.user.login);
+                return (
                 <div key={i} className="flex gap-3 text-sm">
                   <span className="text-xl shrink-0">{insight.icon}</span>
                   <div>
-                    <h5 className="font-semibold text-foreground">{insight.title}</h5>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h5 className="font-semibold text-foreground">{insight.title}</h5>
+                      <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.className}`}>{badge.label}</span>
+                    </div>
                     <p className="text-muted-foreground text-xs leading-relaxed mt-0.5">{insight.description}</p>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

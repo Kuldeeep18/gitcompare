@@ -2,12 +2,14 @@ import { UserProfile, UserStats } from '@/types/comparison';
 import { DeveloperScore, AchievementBadge } from '@/types/analytics';
 import { GitHubRepo, LanguageBreakdown, ContributionsCollection } from '@/types/github';
 import { BADGE_DEFINITIONS, LANGUAGE_COLORS, SCORE_WEIGHTS } from './constants';
+import { getRepoScanInfo } from './repository-highlights';
 
 export function calculateUserStats(
   repos: GitHubRepo[],
   contributions: ContributionsCollection | null,
   streak: number,
   longestStreak: number = streak,
+  publicRepos?: number,
 ): UserStats {
   const totalStars = repos.reduce((sum, r) => sum + r.stargazers_count, 0);
   const totalForks = repos.reduce((sum, r) => sum + r.forks_count, 0);
@@ -30,6 +32,7 @@ export function calculateUserStats(
     totalPRs: contributions?.totalPullRequestContributions ?? 0,
     totalIssues: contributions?.totalIssueContributions ?? 0,
     reposContributedTo: contributions?.totalRepositoryContributions ?? 0,
+    ...getRepoScanInfo(repos.length, publicRepos),
   };
 }
 
