@@ -7,6 +7,7 @@ import { ComparisonSkeleton } from '@/components/shared/loading-skeleton';
 import { getAnalytics } from '@/services/analytics-service';
 import { UserProfile } from '@/types/comparison';
 import { replaceRequestController } from '@/lib/request-controller';
+import { RepositoryHighlights } from '@/components/comparison/repository-highlights';
 
 export default function AnalyticsPage() {
   const [username, setUsername] = useState('');
@@ -89,21 +90,23 @@ export default function AnalyticsPage() {
 
       <div className="max-w-md mx-auto mb-12">
         <form onSubmit={handleFetchAnalytics} className="flex gap-2">
-          <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-white/10 rounded-xl px-4 py-3 flex-1">
+          <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-border dark:border-white/10 rounded-xl px-4 py-3 flex-1">
             <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0"/>
+            <label htmlFor="github-username" className="sr-only">GitHub username</label>
             <input
+              id="github-username"
               ref={inputUsernameRef}
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="Username (e.g. torvalds)"
-              className="bg-transparent border-none outline-none w-full text-foreground placeholder-muted-foreground text-sm"
+              className="bg-transparent border-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 focus-visible:outline-offset-2 w-full text-foreground placeholder-muted-foreground text-sm"
             />
             {username.length > 0 && (
                 <button
                   type="button"
                   onClick={handleClearUser}
-                  aria-label="Clear input"
+                  aria-label="Clear GitHub username"
                   className="ml-2 text-muted-foreground hover:text-foreground transition-colors shrink-0">
                   <X className="h-4 w-4" />
                 </button>)}
@@ -135,7 +138,7 @@ export default function AnalyticsPage() {
             {analytics.insights.map((insight, idx) => (
               <div
                 key={idx}
-                className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-6 relative group overflow-hidden"
+                className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6 relative group overflow-hidden"
               >
                 <div className="absolute top-0 right-0 h-16 w-16 bg-indigo-500/5 rounded-bl-full group-hover:bg-indigo-500/10 transition-colors" />
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
@@ -147,9 +150,11 @@ export default function AnalyticsPage() {
             ))}
           </div>
 
+          <RepositoryHighlights profile={profile} />
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Scorecard breakdown */}
-            <div className="md:col-span-2 rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-6">
+            <div className="md:col-span-2 rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6">
               <h3 className="text-lg font-bold mb-6 flex items-center gap-2">
                 <BarChart2 className="h-5 w-5 text-indigo-400" /> Score Breakdown
               </h3>
@@ -162,7 +167,7 @@ export default function AnalyticsPage() {
                       </span>
                       <span className="font-bold text-foreground">{val}/100</span>
                     </div>
-                    <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden">
+                    <div className="h-2 w-full bg-muted/60 dark:bg-white/5 rounded-full overflow-hidden">
                       <div
                         className="h-full bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full transition-all duration-500"
                         style={{ width: `${val}%` }}
@@ -174,7 +179,7 @@ export default function AnalyticsPage() {
             </div>
 
             {/* Badges overview */}
-            <div className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-6">
+            <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6">
               <h3 className="text-lg font-bold mb-6 flex items-center gap-2">
                 <Award className="h-5 w-5 text-purple-400" /> Earned Badges
               </h3>
@@ -184,8 +189,8 @@ export default function AnalyticsPage() {
                     key={badge.id}
                     className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 border text-xs font-semibold select-none transition-all ${
                       badge.earned
-                        ? 'border-indigo-500/25 bg-indigo-500/10 text-indigo-300'
-                        : 'border-white/5 bg-white/5 text-muted-foreground opacity-50'
+                        ? 'border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
+                        : 'border-border/60 dark:border-white/5 bg-muted/60 dark:bg-white/5 text-muted-foreground opacity-50'
                     }`}
                     title={badge.description}
                   >

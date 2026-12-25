@@ -18,9 +18,12 @@ export interface UserStats {
   accountAgeDays: number;
   totalContributions: number;
   contributionStreak: number;
+  longestStreak: number;
   totalPRs: number;
   totalIssues: number;
   reposContributedTo: number;
+  reposScanned: number;
+  reposTruncated: boolean;
 }
 
 export interface ComparisonResult {
