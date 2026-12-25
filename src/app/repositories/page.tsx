@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import { Search, GitCompare, GitFork, Star, Eye, AlertCircle, FileCode, X } from 'lucide-react';
 import { ChartSkeleton } from '@/components/shared/loading-skeleton';
+import { ErrorState } from '@/components/shared/error-state';
 import {
   RepoHealthBadges,
   RepoHealthComparison,
@@ -37,46 +38,65 @@ interface RepoDetails {
 export default function RepositoriesComparePage() {
   const [repoAQuery, setRepoAQuery] = useState('');
   const [repoBQuery, setRepoBQuery] = useState('');
+  const [lastQueries, setLastQueries] = useState<{ repoA: string; repoB: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ repoA: RepoDetails; repoB: RepoDetails } | null>(null);
+
   const repoARef = useRef<HTMLInputElement>(null);
   const repoBRef = useRef<HTMLInputElement>(null);
-  
-    const handleRepoAClear = () => {
-      setRepoAQuery('');
-      repoARef.current?.focus();
-    };
-  
-    const handleRepoBClear = () => {
-      setRepoBQuery('');
-      repoBRef.current?.focus();
-    };
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-  const handleCompare = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
+  const handleRepoAClear = () => {
+    setRepoAQuery('');
+    repoARef.current?.focus();
+  };
+
+  const handleRepoBClear = () => {
+    setRepoBQuery('');
+    repoBRef.current?.focus();
+  };
+
+  const fetchComparison = async (queryA: string, queryB: string) => {
+    const rA = queryA.trim();
+    const rB = queryB.trim();
+
+    setValidationError(null);
     setError(null);
     setResult(null);
 
-    const rA = repoAQuery.trim();
-    const rB = repoBQuery.trim();
-
     if (!rA || !rB || !rA.includes('/') || !rB.includes('/')) {
-      setError('Please provide both repository links in owner/name format (e.g. facebook/react)');
+      setValidationError('Please provide both repository links in owner/name format (e.g. facebook/react)');
       return;
     }
 
     if (rA.toLowerCase() === rB.toLowerCase()) {
-      setError('Please specify two different repositories to compare');
+      setValidationError('Please specify two different repositories to compare');
       return;
     }
 
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    setLastQueries({ repoA: rA, repoB: rB });
     setLoading(true);
 
     try {
       const [resA, resB] = await Promise.all([
-        fetch(`/api/github/repos?repo=${encodeURIComponent(rA)}`),
-        fetch(`/api/github/repos?repo=${encodeURIComponent(rB)}`),
+        fetch(`/api/github/repos?repo=${encodeURIComponent(rA)}`, {
+          signal: controller.signal,
+        }),
+        fetch(`/api/github/repos?repo=${encodeURIComponent(rB)}`, {
+          signal: controller.signal,
+        }),
       ]);
 
       if (!resA.ok) {
@@ -93,10 +113,20 @@ export default function RepositoriesComparePage() {
 
       setResult({ repoA, repoB });
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
       setError(err instanceof Error ? err.message : 'An error occurred during repo comparison');
     } finally {
-      setLoading(false);
+      if (abortControllerRef.current === controller) {
+        setLoading(false);
+      }
     }
+  };
+
+  const handleCompare = (e: React.FormEvent) => {
+    e.preventDefault();
+    fetchComparison(repoAQuery, repoBQuery);
   };
 
   const chartData = result
@@ -122,14 +152,13 @@ export default function RepositoriesComparePage() {
         </p>
       </div>
 
-      {/* Input form */}
       <div className="max-w-2xl mx-auto mb-12">
         <form onSubmit={handleCompare} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-white/10 rounded-xl px-4 py-3">
               <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
               <input
-                ref = {repoARef}
+                ref={repoARef}
                 type="text"
                 value={repoAQuery}
                 onChange={(e) => setRepoAQuery(e.target.value)}
@@ -141,14 +170,16 @@ export default function RepositoriesComparePage() {
                   type="button"
                   onClick={handleRepoAClear}
                   aria-label="Clear input"
-                  className="ml-2 text-muted-foreground hover:text-foreground transition-colors shrink-0">
+                  className="ml-2 text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                >
                   <X className="h-4 w-4" />
-                </button>)}
+                </button>
+              )}
             </div>
             <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-white/10 rounded-xl px-4 py-3">
               <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
               <input
-                ref = {repoBRef}
+                ref={repoBRef}
                 type="text"
                 value={repoBQuery}
                 onChange={(e) => setRepoBQuery(e.target.value)}
@@ -160,15 +191,16 @@ export default function RepositoriesComparePage() {
                   type="button"
                   onClick={handleRepoBClear}
                   aria-label="Clear input"
-                  className="ml-2 text-muted-foreground hover:text-foreground transition-colors shrink-0">
+                  className="ml-2 text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                >
                   <X className="h-4 w-4" />
-                </button>)}
+                </button>
+              )}
             </div>
           </div>
-          {error && <p className="text-sm text-red-400 text-center">{error}</p>}
+          {validationError && <p className="text-sm text-red-400 text-center">{validationError}</p>}
           <button
             type="submit"
-            disabled={loading}
             className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 py-3.5 font-semibold text-white transition-all hover:shadow-lg hover:shadow-indigo-500/20 hover:-translate-y-0.5"
           >
             <GitCompare className="h-5 w-5" />
@@ -184,6 +216,19 @@ export default function RepositoriesComparePage() {
           <ChartSkeleton />
         </div>
       )}
+
+      {!loading && error && (
+        <ErrorState
+          message={error}
+          onRetry={() =>
+            fetchComparison(
+              lastQueries?.repoA ?? repoAQuery,
+              lastQueries?.repoB ?? repoBQuery
+            )
+          }
+        />
+      )}
+
 
       {result && (
         <div className="space-y-8 animate-fade-in">
