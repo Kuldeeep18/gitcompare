@@ -1,3 +1,4 @@
+import { contributionNotice } from '@/utils/contribution-availability';
 import { UserProfile } from '@/types/comparison';
 
 interface ContributionHeatmapProps {
@@ -12,7 +13,7 @@ export function ContributionHeatmap({ userA, userB }: ContributionHeatmapProps) 
     if (!calendar) {
       return (
         <div className="flex items-center justify-center h-28 border border-border/60 dark:border-white/5 rounded-xl bg-muted/60 dark:bg-white/5 text-muted-foreground text-xs p-4 text-center">
-          GraphQL credentials needed to load full heatmap.
+          {contributionNotice(profile) ?? 'Contribution calendar unavailable.'}
         </div>
       );
     }
