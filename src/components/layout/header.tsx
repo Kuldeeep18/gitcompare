@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { ThemeToggle } from './theme-toggle';
+import { isActiveNavPath } from './nav-path';
 
 const navLinks = [
   { href: '/compare', label: 'Compare' },
@@ -12,8 +14,33 @@ const navLinks = [
   { href: '/leaderboard', label: 'Leaderboard' },
 ];
 
+const MOBILE_NAV_ID = 'mobile-nav';
+
+function navLinkClassName(active: boolean, mobile: boolean): string {
+  const size = mobile ? 'px-4 py-3' : 'px-4 py-2';
+  const tone = active
+    ? 'text-foreground bg-accent'
+    : 'text-muted-foreground hover:text-foreground hover:bg-accent';
+  return `${size} rounded-lg text-sm font-medium transition-colors ${tone}`;
+}
+
 export function Header() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const [menuPath, setMenuPath] = useState<string | null>(null);
+  const mobileMenuOpen = menuPath !== null && menuPath === pathname;
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuPath(null);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border dark:border-white/10 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
@@ -34,15 +61,19 @@ export function Header() {
 
         {/* Desktop Navigation */}
         <nav className="hidden md:flex items-center gap-1">
-          {navLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="px-4 py-2 rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:bg-accent"
-            >
-              {link.label}
-            </Link>
-          ))}
+          {navLinks.map((link) => {
+            const active = isActiveNavPath(pathname, link.href);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={active ? 'page' : undefined}
+                className={navLinkClassName(active, false)}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="flex items-center gap-2">
@@ -50,9 +81,12 @@ export function Header() {
           
           {/* Mobile menu button */}
           <button
+            type="button"
             className="md:hidden p-2 rounded-lg hover:bg-accent transition-colors"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            onClick={() => setMenuPath(mobileMenuOpen ? null : pathname)}
             aria-label="Toggle menu"
+            aria-expanded={mobileMenuOpen}
+            aria-controls={MOBILE_NAV_ID}
           >
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -61,18 +95,25 @@ export function Header() {
 
       {/* Mobile Navigation */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-border dark:border-white/10 bg-background/95 backdrop-blur-xl">
+        <div
+          id={MOBILE_NAV_ID}
+          className="md:hidden border-t border-border dark:border-white/10 bg-background/95 backdrop-blur-xl"
+        >
           <nav className="container mx-auto px-4 py-4 flex flex-col gap-1">
-            {navLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="px-4 py-3 rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:bg-accent"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                {link.label}
-              </Link>
-            ))}
+            {navLinks.map((link) => {
+              const active = isActiveNavPath(pathname, link.href);
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={navLinkClassName(active, true)}
+                  onClick={() => setMenuPath(null)}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
           </nav>
         </div>
       )}
