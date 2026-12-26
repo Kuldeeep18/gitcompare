@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   getCachedProfile,
@@ -12,6 +12,7 @@ const originalToken = process.env.UPSTASH_REDIS_REST_TOKEN;
 const originalGitHubToken = process.env.GITHUB_TOKEN;
 
 afterEach(() => {
+    vi.restoreAllMocks();
   globalThis.fetch = originalFetch;
 
   if (originalUrl === undefined) delete process.env.UPSTASH_REDIS_REST_URL;
@@ -105,6 +106,32 @@ describe('profile cache', () => {
 
     globalThis.fetch = async () => {
       throw new Error('Redis unavailable');
+    };
+
+    expect(await getCachedProfile('test-key')).toBeNull();
+    await expect(
+      setCachedProfile('test-key', { username: 'divya' })
+    ).resolves.toBeUndefined();
+  });
+
+  it('returns null when Redis responds with a JSON null body', async () => {
+    process.env.UPSTASH_REDIS_REST_URL = 'https://redis.example.com';
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'test-token';
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    globalThis.fetch = async () => Response.json(null);
+
+    expect(await getCachedProfile('test-key')).toBeNull();
+  });
+
+  it('passes an abort signal and falls back to null on timeout', async () => {
+    process.env.UPSTASH_REDIS_REST_URL = 'https://redis.example.com';
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'test-token';
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    globalThis.fetch = async (_url, options) => {
+      expect(options?.signal).toBeInstanceOf(AbortSignal);
+      throw new DOMException('The operation timed out.', 'TimeoutError');
     };
 
     expect(await getCachedProfile('test-key')).toBeNull();
