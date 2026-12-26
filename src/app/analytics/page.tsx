@@ -1,38 +1,58 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Search, Award, BarChart2, X } from 'lucide-react';
 import { ComparisonSkeleton } from '@/components/shared/loading-skeleton';
+import { ErrorState } from '@/components/shared/error-state';
 import { getAnalytics } from '@/services/analytics-service';
 import { UserProfile } from '@/types/comparison';
 import { RepositoryHighlights } from '@/components/comparison/repository-highlights';
 
 export default function AnalyticsPage() {
   const [username, setUsername] = useState('');
+  const [lastQuery, setLastQuery] = useState('');
   const [loading, setLoading] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+
   const inputUsernameRef = useRef<HTMLInputElement>(null);
-   const handleClearUser = () => {
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
+  const handleClearUser = () => {
     setUsername('');
     inputUsernameRef.current?.focus();
   };
 
-  const handleFetchAnalytics = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setProfile(null);
+  const fetchAnalytics = async (targetUsername: string) => {
+    const query = targetUsername.trim();
+    setValidationError(null);
 
-    const query = username.trim();
     if (!query) {
-      setError('Please specify a GitHub username');
+      setValidationError('Please specify a GitHub username');
       return;
     }
 
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    setLastQuery(query);
+    setError(null);
+    setProfile(null);
     setLoading(true);
 
     try {
-      const res = await fetch(`/api/github/user?username=${encodeURIComponent(query)}`);
+      const res = await fetch(`/api/github/user?username=${encodeURIComponent(query)}`, {
+        signal: controller.signal,
+      });
+
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || `Failed to fetch user @${query}`);
@@ -41,10 +61,20 @@ export default function AnalyticsPage() {
       const userProfile: UserProfile = await res.json();
       setProfile(userProfile);
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
       setError(err instanceof Error ? err.message : 'An error occurred during calculation');
     } finally {
-      setLoading(false);
+      if (abortControllerRef.current === controller) {
+        setLoading(false);
+      }
     }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    fetchAnalytics(username);
   };
 
   const analytics = profile ? getAnalytics(profile) : null;
@@ -64,10 +94,12 @@ export default function AnalyticsPage() {
       </div>
 
       <div className="max-w-md mx-auto mb-12">
-        <form onSubmit={handleFetchAnalytics} className="flex gap-2">
+        <form onSubmit={handleSubmit} className="flex gap-2">
           <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-border dark:border-white/10 rounded-xl px-4 py-3 flex-1">
-            <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0"/>
-            <label htmlFor="github-username" className="sr-only">GitHub username</label>
+            <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
+            <label htmlFor="github-username" className="sr-only">
+              GitHub username
+            </label>
             <input
               id="github-username"
               ref={inputUsernameRef}
@@ -78,26 +110,36 @@ export default function AnalyticsPage() {
               className="bg-transparent border-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 focus-visible:outline-offset-2 w-full text-foreground placeholder-muted-foreground text-sm"
             />
             {username.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleClearUser}
-                  aria-label="Clear GitHub username"
-                  className="ml-2 text-muted-foreground hover:text-foreground transition-colors shrink-0">
-                  <X className="h-4 w-4" />
-                </button>)}
+              <button
+                type="button"
+                onClick={handleClearUser}
+                aria-label="Clear GitHub username"
+                className="ml-2 text-muted-foreground hover:text-foreground transition-colors shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
           <button
             type="submit"
-            disabled={loading}
             className="rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-3 font-semibold text-white transition-all hover:shadow-lg hover:shadow-indigo-500/20 active:translate-y-0"
           >
             {loading ? 'Analyzing...' : 'Analyze'}
           </button>
         </form>
-        {error && <p className="text-sm text-red-400 text-center mt-2">{error}</p>}
+        {validationError && (
+          <p className="text-sm text-red-400 text-center mt-2">{validationError}</p>
+        )}
       </div>
 
       {loading && <ComparisonSkeleton />}
+
+      {!loading && error && (
+        <ErrorState
+          message={error}
+          onRetry={() => fetchAnalytics(lastQuery || username)}
+        />
+      )}
 
       {profile && analytics && (
         <div className="space-y-8 animate-fade-in">
@@ -174,3 +216,4 @@ export default function AnalyticsPage() {
     </div>
   );
 }
+

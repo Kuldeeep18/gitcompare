@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import { Check, GitCompare, Link2, Search, X } from 'lucide-react';
 import { ChartSkeleton } from '@/components/shared/loading-skeleton';
+import { ErrorState } from '@/components/shared/error-state';
 import {
   RepoHealthComparison,
   RepoHealthSkeleton,
@@ -24,9 +25,12 @@ function RepositoriesCompareContent() {
 
   const [repoAQuery, setRepoAQuery] = useState(initialRepo1);
   const [repoBQuery, setRepoBQuery] = useState(initialRepo2);
+  const [lastQueries, setLastQueries] = useState<{ repoA: string; repoB: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [result, setResult] = useState<{ repoA: RepoDetails; repoB: RepoDetails } | null>(null);
 
   const repoARef = useRef<HTMLInputElement>(null);
@@ -36,25 +40,29 @@ function RepositoriesCompareContent() {
 
   const runCompare = useCallback(
     async (rawA: string, rawB: string, syncUrl: boolean) => {
-      setError(null);
-      setResult(null);
+      setValidationError(null);
+      setCopyError(null);
 
       const rA = rawA.trim();
       const rB = rawB.trim();
 
       if (!rA || !rB || !rA.includes('/') || !rB.includes('/')) {
-        setError('Please provide both repository links in owner/name format (e.g. facebook/react)');
+        setValidationError('Please provide both repository links in owner/name format (e.g. facebook/react)');
         return;
       }
 
       if (rA.toLowerCase() === rB.toLowerCase()) {
-        setError('Please specify two different repositories to compare');
+        setValidationError('Please specify two different repositories to compare');
         return;
       }
 
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
+
+      setLastQueries({ repoA: rA, repoB: rB });
+      setError(null);
+      setResult(null);
 
       if (syncUrl) {
         const params = new URLSearchParams({ repo1: rA, repo2: rB });
@@ -133,6 +141,7 @@ function RepositoriesCompareContent() {
 
   const handleCopyShareLink = async () => {
     if (!result || typeof window === 'undefined') return;
+    setCopyError(null);
     const params = new URLSearchParams({
       repo1: result.repoA.full_name,
       repo2: result.repoB.full_name,
@@ -143,7 +152,7 @@ function RepositoriesCompareContent() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError('Unable to copy link automatically. Please copy the URL from your address bar.');
+      setCopyError('Unable to copy link automatically. Please copy the URL from your address bar.');
     }
   };
 
@@ -174,7 +183,6 @@ function RepositoriesCompareContent() {
         </p>
       </div>
 
-      {/* Input form */}
       <div className="max-w-2xl mx-auto mb-12">
         <form onSubmit={handleCompare} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -183,7 +191,7 @@ function RepositoriesCompareContent() {
               <label htmlFor="repository-a-search" className="sr-only">Repository A</label>
               <input
                 id="repository-a-search"
-                ref = {repoARef}
+                ref={repoARef}
                 type="text"
                 value={repoAQuery}
                 onChange={(e) => setRepoAQuery(e.target.value)}
@@ -206,7 +214,7 @@ function RepositoriesCompareContent() {
               <label htmlFor="repository-b-search" className="sr-only">Repository B</label>
               <input
                 id="repository-b-search"
-                ref = {repoBRef}
+                ref={repoBRef}
                 type="text"
                 value={repoBQuery}
                 onChange={(e) => setRepoBQuery(e.target.value)}
@@ -225,7 +233,9 @@ function RepositoriesCompareContent() {
               )}
             </div>
           </div>
-          {error && <p className="text-sm text-red-600 dark:text-red-400 text-center">{error}</p>}
+          {validationError && (
+            <p className="text-sm text-red-600 dark:text-red-400 text-center">{validationError}</p>
+          )}
           <button
             type="submit"
             disabled={loading}
@@ -245,17 +255,37 @@ function RepositoriesCompareContent() {
         </div>
       )}
 
+      {!loading && error && (
+        <ErrorState
+          message={error}
+          onRetry={() =>
+            void runCompare(
+              lastQueries?.repoA ?? repoAQuery,
+              lastQueries?.repoB ?? repoBQuery,
+              false,
+            )
+          }
+        />
+      )}
+
       {result && (
         <div className="space-y-8 animate-fade-in">
-          <div className="flex justify-end">
+          <div className="flex flex-col items-end gap-2">
             <button
               type="button"
               onClick={() => void handleCopyShareLink()}
               className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted dark:hover:bg-white/10 transition-colors"
             >
-              {copied ? <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> : <Link2 className="h-3.5 w-3.5" />}
+              {copied ? (
+                <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              ) : (
+                <Link2 className="h-3.5 w-3.5" />
+              )}
               {copied ? 'Link copied' : 'Copy share link'}
             </button>
+            {copyError && (
+              <p className="text-xs text-red-600 dark:text-red-400">{copyError}</p>
+            )}
           </div>
 
           {/* Side-by-side summaries */}
