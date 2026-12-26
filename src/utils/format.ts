@@ -13,8 +13,21 @@ export function formatNumber(num: number): string {
   return num.toLocaleString();
 }
 
+/** Returns null for empty, malformed, or out-of-range date strings. */
+function parseDate(value: string): Date | null {
+  if (typeof value !== 'string' || value.trim() === '') {
+    return null;
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 export function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString('en-US', {
+  const date = parseDate(dateString);
+  if (!date) {
+    return 'Unknown';
+  }
+  return date.toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -22,8 +35,11 @@ export function formatDate(dateString: string): string {
 }
 
 export function getAccountAge(createdAt: string): { years: number; months: number; days: number } {
-  const created = new Date(createdAt);
+  const created = parseDate(createdAt);
   const now = new Date();
+  if (!created) {
+    return { years: 0, months: 0, days: 0 };
+  }
   
   let years = now.getFullYear() - created.getFullYear();
   let months = now.getMonth() - created.getMonth();
@@ -42,6 +58,9 @@ export function getAccountAge(createdAt: string): { years: number; months: numbe
 }
 
 export function formatAccountAge(createdAt: string): string {
+  if (!parseDate(createdAt)) {
+    return 'Unknown';
+  }
   const { years, months } = getAccountAge(createdAt);
   if (years > 0) {
     return `${years}y ${months}m`;
@@ -50,13 +69,19 @@ export function formatAccountAge(createdAt: string): string {
 }
 
 export function getDaysBetween(date1: string, date2: string): number {
-  const d1 = new Date(date1);
-  const d2 = new Date(date2);
+  const d1 = parseDate(date1);
+  const d2 = parseDate(date2);
+  if (!d1 || !d2) {
+    return 0;
+  }
   return Math.floor(Math.abs(d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 export function getRelativeTime(dateString: string): string {
-  const date = new Date(dateString);
+  const date = parseDate(dateString);
+  if (!date) {
+    return 'Unknown';
+  }
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
   const diffSecs = Math.floor(diffMs / 1000);
