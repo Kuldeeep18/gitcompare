@@ -18,31 +18,43 @@ export function ContributionHeatmap({ userA, userB }: ContributionHeatmapProps) 
       );
     }
 
-    // Show the last 16 weeks to keep the heatmap compact and readable.
-    const weeks = calendar.weeks.slice(-16);
+    const windowWeeks = 16;
+    const weeks = calendar.weeks.slice(-windowWeeks);
+    const total = weeks
+      .flatMap((week) => week.contributionDays)
+      .reduce((sum, day) => sum + day.contributionCount, 0);
+    const summary = `Last ${windowWeeks} weeks · ${total} contribution${total === 1 ? '' : 's'}`;
+    const cellClass = 'size-3 rounded-[2px] bg-muted ring-1 ring-inset ring-border/50';
+    const colors = calendar.colors ?? ['#9be9a8', '#40c463', '#30a14e', '#216e39'];
 
     return (
-      <div className="flex flex-col gap-1 w-full overflow-x-auto select-none">
-        <div className="flex gap-1">
-          {weeks.map((week, wIdx) => (
-            <div key={wIdx} className="flex flex-col gap-1">
-              {week.contributionDays.map((day, dIdx) => {
-                const isEmpty = day.contributionCount === 0 || !day.color;
-                return (
-                  <div
-                    key={dIdx}
-                    className={
-                      isEmpty
-                        ? 'h-3 w-3 rounded-[2px] bg-slate-200 dark:bg-slate-800'
-                        : 'h-3 w-3 rounded-[2px]'
-                    }
-                    style={isEmpty ? undefined : { backgroundColor: day.color }}
-                    title={`${day.contributionCount} contributions on ${day.date}`}
-                  />
-                );
-              })}
+      <div className="flex flex-col gap-3 text-xs text-muted-foreground">
+        <p>{summary}</p>
+        <div
+          role="img"
+          aria-label={`@${profile.user.login}: ${summary}`}
+          className="flex gap-1 overflow-x-auto"
+        >
+          {weeks.map((week, index) => (
+            <div key={index} aria-hidden="true" className="flex flex-col gap-1">
+              {week.contributionDays.map((day) => (
+                <div
+                  key={day.date}
+                  className={cellClass}
+                  style={day.contributionCount ? { backgroundColor: day.color } : undefined}
+                  title={`${day.contributionCount} contributions on ${day.date}`}
+                />
+              ))}
             </div>
           ))}
+        </div>
+        <div className="flex items-center justify-end gap-1" aria-hidden="true">
+          Less
+          <span className={cellClass} />
+          {colors.map((color) => (
+            <span key={color} className={cellClass} style={{ backgroundColor: color }} />
+          ))}
+          More
         </div>
       </div>
     );
