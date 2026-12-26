@@ -166,8 +166,9 @@ export function useLeaderboard() {
     return sortDirection === 'asc' ? comparison : -comparison;
   });
 
-  const filtered = searchQuery
-    ? sorted.filter((e) => e.username.toLowerCase().includes(searchQuery.toLowerCase()))
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filtered = normalizedQuery
+    ? sorted.filter((e) => e.username.toLowerCase().includes(normalizedQuery))
     : sorted;
 
   return {
