@@ -36,7 +36,7 @@ async function redisCommand(command: string[]): Promise<unknown> {
 }
 
 export function getProfileCacheKey(username: string): string {
-  const scope = process.env.GITHUB_TOKEN ? 'authenticated' : 'anonymous';
+  const scope = process.env.GITHUB_TOKEN?.trim() ? 'authenticated' : 'anonymous';
   const normalizedUsername = username.trim().toLowerCase();
 
   return `gitcompare:profile:${CACHE_VERSION}:${scope}:${encodeURIComponent(normalizedUsername)}`;
