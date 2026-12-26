@@ -57,6 +57,7 @@ query($userName: String!) {
       totalIssueContributions
       totalRepositoryContributions
       contributionCalendar {
+        colors
         totalContributions
         weeks {
           contributionDays {
