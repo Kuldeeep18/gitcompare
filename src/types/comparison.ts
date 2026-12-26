@@ -4,6 +4,8 @@ export interface UserProfile {
   user: GitHubUser;
   repos: GitHubRepo[];
   contributions: ContributionsCollection | null;
+  contributionsAvailable?: boolean;
+  contributionUnavailableReason?: 'missing-token' | 'fetch-failed';
   languages: LanguageBreakdown[];
   stats: UserStats;
 }

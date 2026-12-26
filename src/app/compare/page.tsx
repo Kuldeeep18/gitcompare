@@ -1,5 +1,6 @@
 'use client';
 
+import { contributionNotice } from '@/utils/contribution-availability';
 import { useEffect, useRef, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useComparison } from '@/hooks/use-comparison';
@@ -271,6 +272,16 @@ function CompareContent() {
 
       {/* Renders A4 report content target */}
       <div ref={reportRef} className="space-y-8 bg-background p-2 rounded-2xl">
+        {[result.userA, result.userB].some(profile => contributionNotice(profile)) && (
+          <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-foreground">
+            <p className="font-semibold">Contribution statistics unavailable</p>
+            {[result.userA, result.userB].map(profile => {
+              const notice = contributionNotice(profile);
+              return notice ? <p key={profile.user.login}>@{profile.user.login}: {notice}</p> : null;
+            })}
+            <p>Contribution, pull request, issue and streak fallback zeros are not measured activity. Public repository statistics remain available.</p>
+          </div>
+        )}
         <ComparisonHeader userA={result.userA} userB={result.userB} />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
