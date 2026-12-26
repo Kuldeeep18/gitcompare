@@ -1,6 +1,6 @@
 import { GitHubUser, GitHubRepo, RepoLanguages } from '@/types/github';
 import type { ReleaseSource, ReleaseStatus } from './repo-health';
-import { fetchGitHubWithTimeout, getRateLimitError } from './github-request';
+import { fetchGitHubWithTimeout, getRateLimitError, GitHubApiError } from './github-request';
 
 const GITHUB_API_BASE = 'https://api.github.com';
 
@@ -28,13 +28,14 @@ async function requestGitHub(endpoint: string, options?: { revalidate?: number }
 
   if (!res.ok) {
     if (res.status === 404) {
-      throw new Error(`Not found: ${endpoint}`);
+      throw new GitHubApiError(`Not found: ${endpoint}`, 404);
     }
     const rateLimitError = getRateLimitError(res.status, res.headers);
     if (rateLimitError) {
       throw rateLimitError;
     }
-    throw new Error(`GitHub API error: ${res.status} ${res.statusText}`);
+    const status = res.status >= 500 ? 502 : 500;
+    throw new GitHubApiError(`GitHub API error: ${res.status} ${res.statusText}`, status);
   }
   
   return res;

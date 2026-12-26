@@ -154,5 +154,16 @@ describe('getUserContributions (#77)', () => {
       })
     );
     await expect(getUserContributions('ghost')).rejects.toThrow('Not found: GitHub user "ghost"');
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: { user: null },
+          errors: [{ type: 'NOT_FOUND', message: 'Could not resolve to a User' }],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    );
+    await expect(getUserContributions('ghost')).rejects.toThrow('Not found: Could not resolve to a User');
   });
 });
