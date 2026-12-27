@@ -17,8 +17,9 @@ import {
   X,
 } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { formatNumber } from '@/utils/format';
-import { buildComparePath, MAX_COMPARE_SELECTION } from '@/lib/leaderboard-actions';
+import { buildAnalyticsPath, buildComparePath, MAX_COMPARE_SELECTION } from '@/lib/leaderboard-actions';
 import {
   downloadTextFile,
   leaderboardExportFilename,
@@ -277,16 +278,16 @@ export default function LeaderboardPage() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-border dark:border-white/10 bg-muted/60 dark:bg-white/5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  <th className="py-4 px-3 w-12 text-center">
+                  <th scope="col" className="py-4 px-3 w-12 text-center">
                     <span className="sr-only">Select for comparison</span>
                   </th>
-                  <th className="py-4 px-4 w-16 text-center">Rank</th>
-                  <th className="py-4 px-6">Developer</th>
-                  <th className="py-4 px-6 text-center">Dev Score</th>
-                  <th className="py-4 px-6 text-center">Stars</th>
-                  <th className="py-4 px-6 text-center">Followers</th>
-                  <th className="py-4 px-6 text-center">Activity</th>
-                  <th className="py-4 px-4 w-28 text-center">Actions</th>
+                  <th scope="col" className="py-4 px-4 w-16 text-center">Rank</th>
+                  <th scope="col" className="py-4 px-6">Developer</th>
+                  <th scope="col" className="py-4 px-6 text-center">Dev Score</th>
+                  <th scope="col" className="py-4 px-6 text-center">Stars</th>
+                  <th scope="col" className="py-4 px-6 text-center">Followers</th>
+                  <th scope="col" className="py-4 px-6 text-center">Activity</th>
+                  <th scope="col" className="py-4 px-4 w-28 text-center">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60 dark:divide-white/5">
@@ -322,9 +323,12 @@ export default function LeaderboardPage() {
                             <Image src={entry.avatarUrl} alt={entry.username} fill className="object-cover" />
                           </div>
                           <div className="min-w-0">
-                            <span className="font-bold text-foreground hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors">
+                            <Link
+                              href={buildAnalyticsPath(entry.username)}
+                              className="font-bold text-foreground hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors"
+                            >
                               @{entry.username}
-                            </span>
+                            </Link>
                             {rowError && (
                               <p className="text-xs text-red-600 dark:text-red-400 mt-0.5" role="alert">
                                 {rowError}

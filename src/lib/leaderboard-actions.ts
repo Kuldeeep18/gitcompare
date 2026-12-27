@@ -39,6 +39,10 @@ export function buildComparePath(selected: string[]): string | null {
   return `/compare?${params.toString()}`;
 }
 
+export function buildAnalyticsPath(username: string): string {
+  return `/analytics?username=${encodeURIComponent(username)}`;
+}
+
 export interface RefreshOptions {
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
