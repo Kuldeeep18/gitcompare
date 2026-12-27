@@ -27,6 +27,7 @@ import {
 } from '@/utils/comparison-export';
 import { downloadTextFile } from '@/utils/leaderboard-export';
 import { calculatePdfPageLayout, safeFilenamePart } from '@/utils/pdf-pagination';
+import { copyTextToClipboard } from '@/utils/clipboard';
 
 function CompareContent() {
   const searchParams = useSearchParams();
@@ -169,12 +170,35 @@ function CompareContent() {
 
   const handleShare = async () => {
     if (typeof window === 'undefined') return;
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setStatusMessage('Comparison link copied to clipboard!');
-    } catch {
-      setStatusMessage('Could not copy the link. Please copy it from the address bar.');
-    }
+
+    const legacyCopy = (text: string) => {
+      if (typeof document === 'undefined' || !document.body) return false;
+
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      try {
+        return document.execCommand('copy');
+      } catch {
+        return false;
+      } finally {
+        textarea.remove();
+      }
+    };
+
+    await copyTextToClipboard(
+      window.location.href,
+      { clipboard: navigator.clipboard, legacyCopy },
+      {
+        onSuccess: () => setStatusMessage('Comparison link copied to clipboard!'),
+        onFailure: () => setStatusMessage('Could not copy the comparison link. Please copy it from the address bar.'),
+      },
+    );
   };
 
   if (!user1 || !user2) {
@@ -240,10 +264,12 @@ function CompareContent() {
             <Plus className="h-4 w-4" /> Save to Leaderboard
           </button>
           <button
+            type="button"
             onClick={handleShare}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors"
+            aria-label="Copy comparison link"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            <Share2 className="h-4 w-4" /> Share URL
+            <Share2 className="h-4 w-4" /> Share Comparison
           </button>
           {(['md', 'json'] as const).map(format => (
             <button key={format} type="button" onClick={() => handleExportText(format)}
