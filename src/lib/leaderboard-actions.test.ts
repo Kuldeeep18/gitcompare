@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { makeProfile } from '@/test/factories';
 import {
+  buildAnalyticsPath,
   buildComparePath,
   fetchRefreshedLeaderboardEntry,
   pruneCompareSelection,
@@ -27,6 +28,11 @@ describe('leaderboard compare selection helpers', () => {
     expect(pruneCompareSelection(['Alice', 'Bob'], ['bob', 'charlie'])).toEqual(['Bob']);
     expect(buildComparePath(['Alice'])).toBeNull();
     expect(buildComparePath(['Alice', 'Bob'])).toBe('/compare?user1=Alice&user2=Bob');
+  });
+
+  it('builds an encoded /analytics URL', () => {
+    expect(buildAnalyticsPath('octo-cat')).toBe('/analytics?username=octo-cat');
+    expect(buildAnalyticsPath('a&b c')).toBe('/analytics?username=a%26b%20c');
   });
 });
 
