@@ -95,12 +95,13 @@ function contributionDaysChronological(contributions: ContributionsCollection) {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Current active streak, counting back from the latest day. A trailing zero (today still empty) does not break the streak. */
+/** Current active streak, counting back from the latest day. A single trailing zero (today still empty) does not break the streak; 2+ consecutive trailing zeros return 0. */
 export function calculateContributionStreak(contributions: ContributionsCollection): number {
   const allDays = contributionDaysChronological(contributions).reverse();
 
   let streak = 0;
   let foundFirstContribution = false;
+  let trailingZeros = 0;
 
   for (const day of allDays) {
     if (day.contributionCount > 0) {
@@ -108,6 +109,11 @@ export function calculateContributionStreak(contributions: ContributionsCollecti
       foundFirstContribution = true;
     } else if (foundFirstContribution) {
       break;
+    } else {
+      trailingZeros++;
+      if (trailingZeros > 1) {
+        return 0;
+      }
     }
   }
 
