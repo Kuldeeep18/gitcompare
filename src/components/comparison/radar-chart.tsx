@@ -28,7 +28,7 @@ export function RadarChart({ userA, userB }: RadarChartProps) {
       <div className="h-80 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <RechartsRadarChart cx="50%" cy="50%" outerRadius="70%" data={data}>
-            <PolarGrid stroke="rgba(255,255,255,0.05)" />
+            <PolarGrid stroke="var(--border)" />
             <PolarAngleAxis dataKey="subject" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
             <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fill: 'var(--muted-foreground)' }} />
             <Radar
@@ -47,9 +47,10 @@ export function RadarChart({ userA, userB }: RadarChartProps) {
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: 'var(--background)',
-                borderColor: 'rgba(255,255,255,0.1)',
+                backgroundColor: 'var(--popover)',
+                borderColor: 'var(--border)',
                 borderRadius: '8px',
+                color: 'var(--popover-foreground)',
               }}
             />
             <Legend verticalAlign="bottom" height={36} iconType="circle" />

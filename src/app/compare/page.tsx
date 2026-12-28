@@ -290,7 +290,7 @@ function CompareContent() {
 
       <div aria-live="polite">
         {statusMessage !== '' && (
-          <p className="text-sm text-muted-foreground border border-white/10 rounded-lg px-4 py-2 w-fit bg-muted">
+          <p className="text-sm text-muted-foreground border border-border dark:border-white/10 rounded-lg px-4 py-2 w-fit bg-muted">
             {statusMessage}
           </p>
         )}

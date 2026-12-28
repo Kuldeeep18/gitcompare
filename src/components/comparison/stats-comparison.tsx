@@ -92,10 +92,10 @@ export function StatsComparison({ result }: StatsComparisonProps) {
                           side="top"
                           align="center"
                           sideOffset={6}
-                          className="z-50 max-w-xs rounded-lg border border-border dark:border-white/10 bg-slate-900 px-3 py-2 text-xs leading-relaxed text-white shadow-xl"
+                          className="z-50 max-w-xs rounded-lg border border-border dark:border-white/10 bg-popover px-3 py-2 text-xs leading-relaxed text-popover-foreground shadow-xl"
                         >
                           {description}
-                          <Tooltip.Arrow className="fill-slate-900" />
+                          <Tooltip.Arrow className="fill-popover" />
                         </Tooltip.Content>
                       </Tooltip.Portal>
                     </Tooltip.Root>
