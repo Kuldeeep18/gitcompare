@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getRepoDetails, getRepoLanguages, getRepoContributors, getRepoLatestRelease } from '@/lib/github-api';
+import { getRepoDetails, getRepoLanguages, getRepoContributors, getRepoContributorCount, getRepoLatestRelease } from '@/lib/github-api';
 import { buildRepoHealth } from '@/lib/repo-health';
+import { mapGitHubErrorToResponse } from '@/lib/github-request';
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -16,10 +17,11 @@ export async function GET(request: NextRequest) {
   const [owner, repoName] = repo.split('/');
 
   try {
-    const [details, languages, contributors, latestRelease] = await Promise.all([
+    const [details, languages, contributors, contributorCount, latestRelease] = await Promise.all([
       getRepoDetails(owner, repoName),
       getRepoLanguages(owner, repoName),
       getRepoContributors(owner, repoName).catch(() => []),
+      getRepoContributorCount(owner, repoName).catch(() => null),
       getRepoLatestRelease(owner, repoName),
     ]);
 
@@ -28,7 +30,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       ...details,
       languageBreakdown: languages,
-      contributorCount: contributors.length,
+      contributorCount: contributorCount ?? contributors.length,
       topContributors: contributors.slice(0, 10),
       // Health signals are also exposed as a grouped object; the spread of
       // `details` above keeps the raw GitHub fields for existing consumers.
@@ -36,8 +38,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('Repo fetch error:', error);
-    const message = error instanceof Error ? error.message : 'Failed to fetch repository';
-    const status = message.includes('Not found') ? 404 : message.includes('Rate limited') ? 429 : 500;
-    return NextResponse.json({ error: message }, { status });
+    const { status, message, headers } = mapGitHubErrorToResponse(error, 'Failed to fetch repository');
+    return NextResponse.json({ error: message }, { status, headers });
   }
 }

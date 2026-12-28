@@ -50,7 +50,6 @@ describe('fetchUserProfile & compareUsers', () => {
       bio: null,
       followers: { totalCount: 10 },
       following: { totalCount: 1 },
-      repositories: { totalCount: 1, nodes: [] },
       contributionsCollection: makeContributions({
         contributionCalendar: {
           totalContributions: 42,
@@ -133,7 +132,6 @@ describe('fetchUserProfile & compareUsers', () => {
       bio: null,
       followers: { totalCount: 10 },
       following: { totalCount: 1 },
-      repositories: { totalCount: 1, nodes: [] },
       contributionsCollection: makeContributions({
         contributionCalendar: {
           totalContributions: u.toLowerCase() === 'alice' ? 2500 : 300,
@@ -184,6 +182,9 @@ describe('fetchUserProfile & compareUsers', () => {
       stats: { contributionStreak: 2, longestStreak: 6 },
     });
 
+    // A valid cached streak comparison requires contribution data on both profiles.
+    freshProfile.contributions = makeContributions();
+
     vi.spyOn(profileCache, 'getCachedProfile').mockImplementation(async (key: string) => {
       if (key.includes('stalecache')) return staleProfile;
       if (key.includes('freshcache')) return freshProfile;
@@ -199,5 +200,13 @@ describe('fetchUserProfile & compareUsers', () => {
     const consistency = result.insights.find((insight) => insight.title === 'Consistency King');
     expect(consistency?.description).toContain('6-day longest streak');
     expect(consistency?.description).not.toContain('NaN');
+
+    // A legacy cache with no GraphQL data must not produce a streak winner.
+    freshProfile.contributions = null;
+    const degraded = await compareUsers('StaleCache', 'FreshCache');
+    expect(degraded.userB.contributionsAvailable).toBe(false);
+    expect(degraded.winner.find(entry => entry.category === 'Max Streak')).toBeUndefined();
+    expect(degraded.insights.find(insight => insight.title === 'Consistency King')).toBeUndefined();
+    expect(degraded.winner.find(entry => entry.category === 'Followers')).toBeDefined();
   });
 });

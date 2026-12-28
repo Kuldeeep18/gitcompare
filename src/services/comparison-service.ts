@@ -8,11 +8,12 @@ import { getUserContributions, calculateContributionStreak, calculateLongestStre
 import { UserProfile, ComparisonResult, ComparisonInsight, MetricComparison } from '@/types/comparison';
 import { calculateUserStats, calculateLanguageBreakdown } from '@/utils/calculations';
 import { formatNumber, getDaysBetween } from '@/utils/format';
+import { getProfileRepoScan } from '@/utils/repository-highlights';
 
 const inFlightProfiles = new Map<string, Promise<UserProfile>>();
 
 function ensureLongestStreak(profile: UserProfile): UserProfile {
-  if (Number.isFinite(profile.stats?.longestStreak)) {
+  if (Number.isFinite(profile.stats?.longestStreak) && Number.isFinite(profile.stats?.reposScanned)) {
     return profile;
   }
 
@@ -26,18 +27,18 @@ function ensureLongestStreak(profile: UserProfile): UserProfile {
     ...profile,
     stats: {
       ...profile.stats,
-      longestStreak,
+      longestStreak: Number.isFinite(profile.stats?.longestStreak) ? profile.stats.longestStreak : longestStreak,
+      ...getProfileRepoScan(profile),
     },
   };
 }
 
 async function loadUserProfile(username: string, cacheKey: string): Promise<UserProfile> {
+  const hasToken = Boolean(process.env.GITHUB_TOKEN?.trim());
   const cachedProfile = await getCachedProfile<UserProfile>(cacheKey);
   if (cachedProfile) {
-    return ensureLongestStreak(cachedProfile);
+    return ensureLongestStreak({ ...cachedProfile, contributionsAvailable: cachedProfile.contributions != null, contributionUnavailableReason: cachedProfile.contributions != null ? undefined : hasToken ? 'fetch-failed' : 'missing-token' });
   }
-
-  const hasToken = Boolean(process.env.GITHUB_TOKEN?.trim());
 
   let contributions = null;
   let streak = 0;
@@ -73,7 +74,7 @@ async function loadUserProfile(username: string, cacheKey: string): Promise<User
     }
   }
 
-  const stats = calculateUserStats(repos, contributions, streak, longestStreak);
+  const stats = calculateUserStats(repos, contributions, streak, longestStreak, user.public_repos);
   stats.accountAgeDays = getDaysBetween(user.created_at, new Date().toISOString());
   const languages = calculateLanguageBreakdown(repos);
 
@@ -81,6 +82,8 @@ async function loadUserProfile(username: string, cacheKey: string): Promise<User
     user,
     repos,
     contributions,
+    contributionsAvailable: contributions !== null,
+    contributionUnavailableReason: contributions !== null ? undefined : hasToken ? 'fetch-failed' : 'missing-token',
     languages,
     stats,
   };
@@ -126,7 +129,7 @@ export async function compareUsers(usernameA: string, usernameB: string): Promis
   const canonicalA = userA.user.login || usernameA;
   const canonicalB = userB.user.login || usernameB;
 
-  const winner = metrics.map(m => ({
+  const winner = metrics.filter(m => (userA.contributionsAvailable && userB.contributionsAvailable) || !['Contributions', 'Max Streak', 'Pull Requests', 'Issues'].includes(m.label)).map(m => ({
     category: m.label,
     winner: m.valueA > m.valueB ? canonicalA : m.valueB > m.valueA ? canonicalB : 'tie',
   }));
@@ -157,7 +160,7 @@ function generateInsights(
   }
 
   // Contribution activity
-  if (userA.stats.totalContributions !== userB.stats.totalContributions) {
+  if (userA.contributionsAvailable && userB.contributionsAvailable && userA.stats.totalContributions !== userB.stats.totalContributions) {
     const contribWinner = userA.stats.totalContributions > userB.stats.totalContributions ? nameA : nameB;
     insights.push({
       title: 'Most Active Developer',
@@ -192,7 +195,7 @@ function generateInsights(
   }
 
   // Consistency
-  if (userA.stats.longestStreak !== userB.stats.longestStreak) {
+  if (userA.contributionsAvailable && userB.contributionsAvailable && userA.stats.longestStreak !== userB.stats.longestStreak) {
     const streakWinner = userA.stats.longestStreak > userB.stats.longestStreak ? nameA : nameB;
     insights.push({
       title: 'Consistency King',

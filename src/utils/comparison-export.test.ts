@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { makeProfile } from '@/test/factories';
+import { makeContributions, makeProfile } from '@/test/factories';
 import type { ComparisonResult, UserProfile } from '@/types/comparison';
 import {
+  comparisonExportFilename,
   formatComparisonJSON,
   formatComparisonMarkdown,
-} from './comparison-export.mjs';
+} from './comparison-export';
 
 function fixture(): ComparisonResult {
   const profile = (login: string): UserProfile => {
@@ -69,5 +70,35 @@ describe('comparison export', () => {
     expect(output).toContain('| followers | 0 | 0 |');
     expect(output).toContain('| totalContributions | N/A | N/A |');
     expect(output).toContain('## Category winners');
+  });
+
+  it('JSON keeps the schemaVersion 1 structure', () => {
+    const parsed = JSON.parse(formatComparisonJSON(fixture()));
+    expect(parsed.schemaVersion).toBe(1);
+    expect(Object.keys(parsed)).toEqual(['schemaVersion', 'userA', 'userB', 'insights', 'winner']);
+    expect(parsed.userA.languages).toEqual([{ name: 'C++', bytes: 12, percentage: 100 }]);
+    expect(parsed.insights[0]).not.toHaveProperty('icon');
+  });
+
+  it('exports contribution stats when contributions are available', () => {
+    const input = fixture();
+    input.userA.contributions = makeContributions();
+    input.userA.stats.totalContributions = 42;
+    expect(formatComparisonMarkdown(input)).toContain('| totalContributions | 42 | N/A |');
+    expect(JSON.parse(formatComparisonJSON(input)).userA.stats.totalContributions).toBe(42);
+  });
+
+  it('Markdown escapes every special character and collapses line breaks', () => {
+    const input = fixture();
+    input.insights[0].title = 'a\\b `c` *d* _e_ [f] ~g~ h&i';
+    input.insights[0].description = 'one\r\n\r\ntwo';
+    expect(formatComparisonMarkdown(input)).toContain(
+      '| a\\\\b \\`c\\` \\*d\\* \\_e\\_ \\[f\\] \\~g\\~ h&amp;i | one two | A |',
+    );
+  });
+
+  it('builds a sanitized filename for each format', () => {
+    expect(comparisonExportFilename('octo-cat', 'torvalds', 'md')).toBe('gitcompare-octo-cat-vs-torvalds.md');
+    expect(comparisonExportFilename('../a b', ' ', 'json')).toBe('gitcompare-___a_b-vs-unknown.json');
   });
 });

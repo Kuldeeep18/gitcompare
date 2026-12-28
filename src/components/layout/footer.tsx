@@ -38,10 +38,10 @@ export function Footer() {
           <div>
             <h4 className="font-semibold mb-4 text-sm uppercase tracking-wider text-muted-foreground">Open Source</h4>
             <ul className="space-y-2">
-              <li><a href="https://github.com" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-foreground transition-colors">GitHub Repository</a></li>
-              <li><a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Contributing Guide</a></li>
-              <li><a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Code of Conduct</a></li>
-              <li><a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Report an Issue</a></li>
+              <li><a href="https://github.com/Kuldeeep18/gitcompare" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-foreground transition-colors">GitHub Repository</a></li>
+              <li><a href="https://github.com/Kuldeeep18/gitcompare/blob/master/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Contributing Guide</a></li>
+              <li><a href="https://github.com/Kuldeeep18/gitcompare/blob/master/CODE_OF_CONDUCT.md" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Code of Conduct</a></li>
+              <li><a href="https://github.com/Kuldeeep18/gitcompare/issues/new/choose" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Report an Issue</a></li>
             </ul>
           </div>
         </div>

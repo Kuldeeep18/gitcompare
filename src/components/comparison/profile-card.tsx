@@ -10,6 +10,7 @@ interface ProfileCardProps {
 
 export function ProfileCard({ profile, position }: ProfileCardProps) {
   const { user, stats } = profile;
+  const bio = user.bio?.trim();
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-border dark:border-white/10 bg-card/40 backdrop-blur-md p-6 transition-all duration-300 hover:border-slate-300 dark:hover:border-white/20">
@@ -29,9 +30,12 @@ export function ProfileCard({ profile, position }: ProfileCardProps) {
         <div className="text-center sm:text-left flex-1 min-w-0">
           <h2 className="text-xl font-bold truncate">{user.name || user.login}</h2>
           <p className="text-sm text-indigo-400 font-semibold mb-2">@{user.login}</p>
-          {user.bio && (
-            <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed">{user.bio}</p>
-          )}
+          <p
+            className="line-clamp-3 text-sm leading-relaxed text-muted-foreground wrap-anywhere md:min-h-[3lh]"
+            title={bio || undefined}
+          >
+            {bio || 'No bio provided'}
+          </p>
         </div>
       </div>
 

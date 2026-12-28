@@ -57,6 +57,8 @@ export function makeStats(overrides: Partial<UserStats> = {}): UserStats {
     totalPRs: 0,
     totalIssues: 0,
     reposContributedTo: 0,
+    reposScanned: 0,
+    reposTruncated: false,
     ...overrides,
   };
 }

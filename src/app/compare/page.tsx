@@ -1,12 +1,15 @@
 'use client';
 
-import { useEffect, useRef, Suspense, useState } from 'react';
+import { contributionNotice } from '@/utils/contribution-availability';
+import { useEffect, useRef, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useComparison } from '@/hooks/use-comparison';
 import { useLeaderboard } from '@/hooks/use-leaderboard';
 import { createLeaderboardEntry } from '@/services/analytics-service';
 import { ProfileCard } from '@/components/comparison/profile-card';
 import { StatsComparison } from '@/components/comparison/stats-comparison';
+import { RepositoryHighlights } from '@/components/comparison/repository-highlights';
+import { getInsightWinnerBadge } from '@/utils/repository-highlights';
 import { LanguageChart } from '@/components/comparison/language-chart';
 import { ContributionHeatmap } from '@/components/comparison/contribution-heatmap';
 import { RadarChart } from '@/components/comparison/radar-chart';
@@ -17,7 +20,14 @@ import { Download, Share2, Plus, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
-import { formatComparisonJSON, formatComparisonMarkdown } from '@/utils/comparison-export.mjs';
+import {
+  comparisonExportFilename,
+  formatComparisonJSON,
+  formatComparisonMarkdown,
+} from '@/utils/comparison-export';
+import { downloadTextFile } from '@/utils/leaderboard-export';
+import { calculatePdfPageLayout, safeFilenamePart } from '@/utils/pdf-pagination';
+import { copyTextToClipboard } from '@/utils/clipboard';
 
 function CompareContent() {
   const searchParams = useSearchParams();
@@ -29,6 +39,7 @@ function CompareContent() {
   const { result, loading, error, compare } = useComparison();
   const { add } = useLeaderboard();
   const reportRef = useRef<HTMLDivElement>(null);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   useEffect(() => {
     if (user1 && user2) {
@@ -55,45 +66,139 @@ function CompareContent() {
   };
 
   const handleExportPDF = async () => {
-    if (!reportRef.current) return;
+    if (!reportRef.current || !result || exportingPdf) return;
+    setExportingPdf(true);
     try {
-      const canvas = await html2canvas(reportRef.current, { scale: 2, useCORS: true });
-      const imgData = canvas.toDataURL('image/png');
+      const computedBg =
+        typeof window !== 'undefined'
+          ? window.getComputedStyle(reportRef.current).backgroundColor ||
+            window.getComputedStyle(document.body).backgroundColor
+          : '#09090b';
+      const backgroundColor =
+        computedBg && computedBg !== 'rgba(0, 0, 0, 0)' && computedBg !== 'transparent'
+          ? computedBg
+          : '#09090b';
+
+      const canvas = await html2canvas(reportRef.current, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor,
+      });
+
+      const layout = calculatePdfPageLayout(canvas.width, canvas.height);
       const pdf = new jsPDF('p', 'mm', 'a4');
-      const imgWidth = 210;
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
-      pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
-      pdf.save(`gitcompare-${user1}-vs-${user2}.pdf`);
+      const sliceCanvas = document.createElement('canvas');
+      sliceCanvas.width = canvas.width;
+      const sliceCtx = sliceCanvas.getContext('2d');
+
+      const rgbMatch = backgroundColor.match(/\d+/g);
+      const [bgR, bgG, bgB] =
+        rgbMatch && rgbMatch.length >= 3
+          ? [Number(rgbMatch[0]), Number(rgbMatch[1]), Number(rgbMatch[2])]
+          : [9, 9, 11];
+      const isDark = (bgR * 299 + bgG * 587 + bgB * 114) / 1000 < 128;
+
+      for (let i = 0; i < layout.pages.length; i++) {
+        const slice = layout.pages[i];
+        if (i > 0) pdf.addPage();
+
+        pdf.setFillColor(bgR, bgG, bgB);
+        pdf.rect(0, 0, layout.pageWidthMm, layout.pageHeightMm, 'F');
+
+        sliceCanvas.height = slice.sourceHeight;
+        if (sliceCtx) {
+          sliceCtx.fillStyle = backgroundColor;
+          sliceCtx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+          sliceCtx.drawImage(
+            canvas,
+            0,
+            slice.sourceY,
+            canvas.width,
+            slice.sourceHeight,
+            0,
+            0,
+            canvas.width,
+            slice.sourceHeight
+          );
+        }
+
+        const pageImgData = sliceCanvas.toDataURL('image/png');
+        pdf.addImage(
+          pageImgData,
+          'PNG',
+          slice.renderXMm,
+          slice.renderYMm,
+          slice.renderWidthMm,
+          slice.renderHeightMm
+        );
+
+        pdf.setFontSize(9);
+        pdf.setTextColor(isDark ? 161 : 100, isDark ? 161 : 116, isDark ? 170 : 139);
+        pdf.text(
+          `Page ${slice.pageNumber} of ${slice.totalPages}`,
+          layout.pageWidthMm / 2,
+          layout.pageHeightMm - layout.marginMm / 2,
+          { align: 'center' }
+        );
+      }
+
+      const loginA = safeFilenamePart(result.userA.user.login);
+      const loginB = safeFilenamePart(result.userB.user.login);
+      pdf.save(`gitcompare-${loginA}-vs-${loginB}.pdf`);
     } catch (err) {
       console.error('Failed to export PDF:', err);
       setStatusMessage('Failed to export PDF. Please try again.');
+    } finally {
+      setExportingPdf(false);
     }
   };
 
   const handleExportText = (format: 'md' | 'json') => {
     if (!result) return;
-    const content = format === 'md' ? formatComparisonMarkdown(result) : formatComparisonJSON(result);
-    const blob = new Blob([content], { type: format === 'md' ? 'text/markdown;charset=utf-8' : 'application/json;charset=utf-8' });
-    const safe = (name: string) => name.replace(/[^a-zA-Z0-9-]/g, '_');
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `gitcompare-${safe(result.userA.user.login)}-vs-${safe(result.userB.user.login)}.${format}`;
-    document.body.appendChild(link);
-    try { link.click(); } finally {
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const label = format === 'md' ? 'Markdown' : 'JSON';
+    try {
+      const content = format === 'md' ? formatComparisonMarkdown(result) : formatComparisonJSON(result);
+      const mimeType = format === 'md' ? 'text/markdown;charset=utf-8' : 'application/json;charset=utf-8';
+      const filename = comparisonExportFilename(result.userA.user.login, result.userB.user.login, format);
+      downloadTextFile(filename, content, mimeType);
+      setStatusMessage(`${label} report downloaded!`);
+    } catch (err) {
+      console.error(`Failed to export ${label}:`, err);
+      setStatusMessage(`Failed to export ${label}. Please try again.`);
     }
   };
 
   const handleShare = async () => {
     if (typeof window === 'undefined') return;
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setStatusMessage('Comparison link copied to clipboard!');
-    } catch {
-      setStatusMessage('Could not copy the link. Please copy it from the address bar.');
-    }
+
+    const legacyCopy = (text: string) => {
+      if (typeof document === 'undefined' || !document.body) return false;
+
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      try {
+        return document.execCommand('copy');
+      } catch {
+        return false;
+      } finally {
+        textarea.remove();
+      }
+    };
+
+    await copyTextToClipboard(
+      window.location.href,
+      { clipboard: navigator.clipboard, legacyCopy },
+      {
+        onSuccess: () => setStatusMessage('Comparison link copied to clipboard!'),
+        onFailure: () => setStatusMessage('Could not copy the comparison link. Please copy it from the address bar.'),
+      },
+    );
   };
 
   if (!user1 || !user2) {
@@ -159,10 +264,12 @@ function CompareContent() {
             <Plus className="h-4 w-4" /> Save to Leaderboard
           </button>
           <button
+            type="button"
             onClick={handleShare}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors"
+            aria-label="Copy comparison link"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            <Share2 className="h-4 w-4" /> Share URL
+            <Share2 className="h-4 w-4" /> Share Comparison
           </button>
           {(['md', 'json'] as const).map(format => (
             <button key={format} type="button" onClick={() => handleExportText(format)}
@@ -171,10 +278,12 @@ function CompareContent() {
             </button>
           ))}
           <button
+            type="button"
             onClick={handleExportPDF}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-purple-600 px-4 py-2 text-sm font-semibold text-white transition-all hover:shadow-lg hover:shadow-indigo-500/25 hover:-translate-y-0.5"
+            disabled={exportingPdf}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-purple-600 px-4 py-2 text-sm font-semibold text-white transition-all hover:shadow-lg hover:shadow-indigo-500/25 hover:-translate-y-0.5 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0"
           >
-            <Download className="h-4 w-4" /> Download PDF
+            <Download className="h-4 w-4" /> {exportingPdf ? 'Exporting PDF...' : 'Download PDF'}
           </button>
         </div>
       </div>
@@ -189,6 +298,16 @@ function CompareContent() {
 
       {/* Renders A4 report content target */}
       <div ref={reportRef} className="space-y-8 bg-background p-2 rounded-2xl">
+        {[result.userA, result.userB].some(profile => contributionNotice(profile)) && (
+          <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-foreground">
+            <p className="font-semibold">Contribution statistics unavailable</p>
+            {[result.userA, result.userB].map(profile => {
+              const notice = contributionNotice(profile);
+              return notice ? <p key={profile.user.login}>@{profile.user.login}: {notice}</p> : null;
+            })}
+            <p>Contribution, pull request, issue and streak fallback zeros are not measured activity. Public repository statistics remain available.</p>
+          </div>
+        )}
         <ComparisonHeader userA={result.userA} userB={result.userB} />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -196,20 +315,31 @@ function CompareContent() {
           <ProfileCard profile={result.userB} position="right" />
         </div>
 
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <RepositoryHighlights profile={result.userA} />
+          <RepositoryHighlights profile={result.userB} />
+        </div>
+
         {/* Dynamic insights alert block */}
         {result.insights.length > 0 && (
           <div className="rounded-2xl border border-indigo-500/10 bg-indigo-500/5 p-6 space-y-3">
             <h4 className="text-sm font-bold uppercase tracking-wider text-indigo-400">Platform Insights</h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {result.insights.map((insight, i) => (
+              {result.insights.map((insight, i) => {
+                const badge = getInsightWinnerBadge(insight.winner, result.userA.user.login, result.userB.user.login);
+                return (
                 <div key={i} className="flex gap-3 text-sm">
                   <span className="text-xl shrink-0">{insight.icon}</span>
                   <div>
-                    <h5 className="font-semibold text-foreground">{insight.title}</h5>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h5 className="font-semibold text-foreground">{insight.title}</h5>
+                      <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.className}`}>{badge.label}</span>
+                    </div>
                     <p className="text-muted-foreground text-xs leading-relaxed mt-0.5">{insight.description}</p>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

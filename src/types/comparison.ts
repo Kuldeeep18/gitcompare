@@ -4,6 +4,8 @@ export interface UserProfile {
   user: GitHubUser;
   repos: GitHubRepo[];
   contributions: ContributionsCollection | null;
+  contributionsAvailable?: boolean;
+  contributionUnavailableReason?: 'missing-token' | 'fetch-failed';
   languages: LanguageBreakdown[];
   stats: UserStats;
 }
@@ -22,6 +24,8 @@ export interface UserStats {
   totalPRs: number;
   totalIssues: number;
   reposContributedTo: number;
+  reposScanned: number;
+  reposTruncated: boolean;
 }
 
 export interface ComparisonResult {

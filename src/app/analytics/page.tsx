@@ -1,37 +1,54 @@
 'use client';
 
-import { useState, useRef } from 'react';
-import { Search, Award, BarChart2, X } from 'lucide-react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Search, Award, BarChart2, Plus, X } from 'lucide-react';
 import { ComparisonSkeleton } from '@/components/shared/loading-skeleton';
-import { getAnalytics } from '@/services/analytics-service';
+import { ErrorState } from '@/components/shared/error-state';
+import { useLeaderboard } from '@/hooks/use-leaderboard';
+import { buildAnalyticsPath } from '@/lib/leaderboard-actions';
+import { createLeaderboardEntry, getAnalytics } from '@/services/analytics-service';
 import { UserProfile } from '@/types/comparison';
+import { RepositoryHighlights } from '@/components/comparison/repository-highlights';
 
-export default function AnalyticsPage() {
+function AnalyticsContent() {
+  const router = useRouter();
+  const urlUsername = (useSearchParams().get('username') ?? '').trim();
+  const { add } = useLeaderboard();
+
   const [username, setUsername] = useState('');
+  const [lastQuery, setLastQuery] = useState('');
   const [loading, setLoading] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [statusMessage, setStatusMessage] = useState('');
+
   const inputUsernameRef = useRef<HTMLInputElement>(null);
-   const handleClearUser = () => {
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const handleClearUser = () => {
     setUsername('');
     inputUsernameRef.current?.focus();
   };
 
-  const handleFetchAnalytics = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const fetchAnalytics = useCallback(async (query: string) => {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    setUsername(query);
+    setLastQuery(query);
     setError(null);
     setProfile(null);
-
-    const query = username.trim();
-    if (!query) {
-      setError('Please specify a GitHub username');
-      return;
-    }
-
+    setStatusMessage('');
     setLoading(true);
 
     try {
-      const res = await fetch(`/api/github/user?username=${encodeURIComponent(query)}`);
+      const res = await fetch(`/api/github/user?username=${encodeURIComponent(query)}`, {
+        signal: controller.signal,
+      });
+
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || `Failed to fetch user @${query}`);
@@ -40,33 +57,57 @@ export default function AnalyticsPage() {
       const userProfile: UserProfile = await res.json();
       setProfile(userProfile);
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
       setError(err instanceof Error ? err.message : 'An error occurred during calculation');
     } finally {
-      setLoading(false);
+      if (abortControllerRef.current === controller) {
+        setLoading(false);
+      }
     }
+  }, []);
+
+  // The URL drives loading, so submits, shared links and leaderboard links all fetch once, here.
+  useEffect(() => {
+    if (!urlUsername) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetches external data for the URL
+    void fetchAnalytics(urlUsername);
+    return () => abortControllerRef.current?.abort();
+  }, [urlUsername, fetchAnalytics]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const query = username.trim();
+    if (!query) {
+      setValidationError('Please specify a GitHub username');
+      return;
+    }
+    setValidationError(null);
+    if (query === urlUsername) {
+      void fetchAnalytics(query);
+    } else {
+      router.replace(buildAnalyticsPath(query), { scroll: false });
+    }
+  };
+
+  const handleSaveToLeaderboard = () => {
+    if (!profile) return;
+    add(createLeaderboardEntry(profile));
+    setStatusMessage(`@${profile.user.login} saved to leaderboard!`);
   };
 
   const analytics = profile ? getAnalytics(profile) : null;
 
   return (
-    <div className="container mx-auto px-4 py-12 max-w-5xl">
-      <div className="text-center mb-12">
-        <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight mb-4">
-          Profile{' '}
-          <span className="bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
-            Analytics
-          </span>
-        </h1>
-        <p className="text-muted-foreground text-sm max-w-md mx-auto">
-          Generate comprehensive scorecards, quality indicators, and achievements for any developer.
-        </p>
-      </div>
-
+    <>
       <div className="max-w-md mx-auto mb-12">
-        <form onSubmit={handleFetchAnalytics} className="flex gap-2">
+        <form onSubmit={handleSubmit} className="flex gap-2">
           <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-border dark:border-white/10 rounded-xl px-4 py-3 flex-1">
-            <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0"/>
-            <label htmlFor="github-username" className="sr-only">GitHub username</label>
+            <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
+            <label htmlFor="github-username" className="sr-only">
+              GitHub username
+            </label>
             <input
               id="github-username"
               ref={inputUsernameRef}
@@ -77,29 +118,52 @@ export default function AnalyticsPage() {
               className="bg-transparent border-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 focus-visible:outline-offset-2 w-full text-foreground placeholder-muted-foreground text-sm"
             />
             {username.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleClearUser}
-                  aria-label="Clear GitHub username"
-                  className="ml-2 text-muted-foreground hover:text-foreground transition-colors shrink-0">
-                  <X className="h-4 w-4" />
-                </button>)}
+              <button
+                type="button"
+                onClick={handleClearUser}
+                aria-label="Clear GitHub username"
+                className="ml-2 text-muted-foreground hover:text-foreground transition-colors shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
           <button
             type="submit"
-            disabled={loading}
             className="rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-3 font-semibold text-white transition-all hover:shadow-lg hover:shadow-indigo-500/20 active:translate-y-0"
           >
             {loading ? 'Analyzing...' : 'Analyze'}
           </button>
         </form>
-        {error && <p className="text-sm text-red-400 text-center mt-2">{error}</p>}
+        {validationError && (
+          <p className="text-sm text-red-400 text-center mt-2">{validationError}</p>
+        )}
       </div>
 
       {loading && <ComparisonSkeleton />}
 
+      {!loading && error && (
+        <ErrorState
+          message={error}
+          onRetry={() => fetchAnalytics(lastQuery)}
+        />
+      )}
+
       {profile && analytics && (
         <div className="space-y-8 animate-fade-in">
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              {statusMessage}
+            </p>
+            <button
+              type="button"
+              onClick={handleSaveToLeaderboard}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors"
+            >
+              <Plus className="h-4 w-4" /> Save to Leaderboard
+            </button>
+          </div>
+
           {/* Main developer stats overview grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {analytics.insights.map((insight, idx) => (
@@ -116,6 +180,8 @@ export default function AnalyticsPage() {
               </div>
             ))}
           </div>
+
+          <RepositoryHighlights profile={profile} />
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Scorecard breakdown */}
@@ -168,6 +234,29 @@ export default function AnalyticsPage() {
           </div>
         </div>
       )}
+    </>
+  );
+}
+
+export default function AnalyticsPage() {
+  return (
+    <div className="container mx-auto px-4 py-12 max-w-5xl">
+      <div className="text-center mb-12">
+        <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight mb-4">
+          Profile{' '}
+          <span className="bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
+            Analytics
+          </span>
+        </h1>
+        <p className="text-muted-foreground text-sm max-w-md mx-auto">
+          Generate comprehensive scorecards, quality indicators, and achievements for any developer.
+        </p>
+      </div>
+
+      <Suspense fallback={null}>
+        <AnalyticsContent />
+      </Suspense>
     </div>
   );
 }
+
