@@ -30,6 +30,62 @@ Built specifically for GSSoC contributors, this repository is fully ready for de
 
 ---
 
+
+## 📡 API Endpoints
+
+GitCompare uses Next.js API routes to retrieve developer and repository information from GitHub.
+
+| Endpoint | Query Parameters | Description |
+|---|---|---|
+| `/api/github/compare` | `userA`, `userB` | Compares two GitHub developer profiles. |
+| `/api/github/user` | `username` | Retrieves information about a GitHub user. |
+| `/api/github/repos` | `repo` | Retrieves repository details. |
+
+### Example Requests
+
+**Compare developers:**
+`/api/github/compare?userA=octocat&userB=torvalds`
+
+**Retrieve a user:**
+`/api/github/user?username=octocat`
+
+**Retrieve repository details:**
+`/api/github/repos?repo=facebook/react`
+
+---
+
+
+## 📥 Export Formats
+
+GitCompare supports exporting comparison reports and leaderboard data.
+
+### Developer Comparison
+- **PDF:** Downloads a visual comparison report.
+- **Markdown:** Downloads a formatted comparison report.
+- **JSON:** Downloads structured comparison data.
+
+### Leaderboard
+- **CSV:** Exports leaderboard entries in tabular format.
+- **JSON:** Exports leaderboard entries as structured data.
+
+Exports are generated on the client side and downloaded directly to the user's device.
+
+---
+
+## 🔗 URL Deep Linking
+
+GitCompare supports URL query parameters to open specific comparisons and analytics pages directly.
+
+| Query Parameters | Purpose |
+|---|---|
+| `?user1=<username>&user2=<username>` | Opens a comparison between two GitHub developers. |
+| `?repo1=<owner/repo>&repo2=<owner/repo>` | Opens a comparison between two GitHub repositories. |
+| `?username=<username>` | Opens analytics for a specific GitHub user. |
+
+These links can be shared with others to access specific comparisons and analytics pages.
+
+---
+
 ## 🛠️ Tech Stack
 
 - **Framework:** Next.js 16 (App Router)
