@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
-import { Check, GitCompare, Link2, Search, X } from 'lucide-react';
+import { ArrowLeftRight, Check, Download, GitCompare, Link2, Search, X } from 'lucide-react';
 import { ChartSkeleton } from '@/components/shared/loading-skeleton';
 import { ErrorState } from '@/components/shared/error-state';
 import { ComparisonStatus } from '@/components/comparison/comparison-status';
@@ -17,6 +17,14 @@ import {
   RepoSummaryCard,
   type RepoDetails,
 } from '@/components/comparison/repo-summary-card';
+import { RepoComparisonHistory } from '@/components/comparison/repo-comparison-history';
+import { saveRepoHistory } from '@/lib/repo-comparison-history';
+import { downloadTextFile } from '@/utils/leaderboard-export';
+import {
+  formatRepoComparisonJSON,
+  formatRepoComparisonMarkdown,
+  repoComparisonExportFilename,
+} from '@/utils/repo-comparison-export';
 
 function RepositoriesCompareContent() {
   const router = useRouter();
@@ -32,6 +40,7 @@ function RepositoriesCompareContent() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const [exportStatus, setExportStatus] = useState('');
   const [result, setResult] = useState<{ repoA: RepoDetails; repoB: RepoDetails } | null>(null);
 
   const repoARef = useRef<HTMLInputElement>(null);
@@ -43,6 +52,7 @@ function RepositoriesCompareContent() {
     async (rawA: string, rawB: string, syncUrl: boolean) => {
       setValidationError(null);
       setCopyError(null);
+      setExportStatus('');
 
       const rA = rawA.trim();
       const rB = rawB.trim();
@@ -94,6 +104,7 @@ function RepositoriesCompareContent() {
 
         if (!controller.signal.aborted) {
           setResult({ repoA, repoB });
+          saveRepoHistory(repoA.full_name, repoB.full_name);
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') {
@@ -138,6 +149,53 @@ function RepositoriesCompareContent() {
     e.preventDefault();
     hydratedKeyRef.current = `${repoAQuery.trim().toLowerCase()}|${repoBQuery.trim().toLowerCase()}`;
     void runCompare(repoAQuery, repoBQuery, true);
+  };
+
+  const handleSwap = () => {
+    setRepoAQuery(repoBQuery);
+    setRepoBQuery(repoAQuery);
+    setValidationError(null);
+    setExportStatus('');
+
+    // A request in flight would fill the old sides, so start it again the other way round.
+    if (loading && lastQueries) {
+      hydratedKeyRef.current = `${lastQueries.repoB.toLowerCase()}|${lastQueries.repoA.toLowerCase()}`;
+      void runCompare(lastQueries.repoB, lastQueries.repoA, true);
+      return;
+    }
+
+    if (lastQueries) {
+      setLastQueries({ repoA: lastQueries.repoB, repoB: lastQueries.repoA });
+    }
+    if (result) {
+      const swapped = { repoA: result.repoB, repoB: result.repoA };
+      const params = new URLSearchParams({ repo1: swapped.repoA.full_name, repo2: swapped.repoB.full_name });
+      hydratedKeyRef.current = `${swapped.repoA.full_name.toLowerCase()}|${swapped.repoB.full_name.toLowerCase()}`;
+      setResult(swapped);
+      router.replace(`/repositories?${params.toString()}`, { scroll: false });
+    }
+  };
+
+  const handleSelectHistory = (repoA: string, repoB: string) => {
+    setRepoAQuery(repoA);
+    setRepoBQuery(repoB);
+    hydratedKeyRef.current = `${repoA.toLowerCase()}|${repoB.toLowerCase()}`;
+    void runCompare(repoA, repoB, true);
+  };
+
+  const handleExport = (format: 'md' | 'json') => {
+    if (!result) return;
+    const label = format === 'md' ? 'Markdown' : 'JSON';
+    try {
+      const toText = format === 'md' ? formatRepoComparisonMarkdown : formatRepoComparisonJSON;
+      const mimeType = format === 'md' ? 'text/markdown;charset=utf-8' : 'application/json;charset=utf-8';
+      const filename = repoComparisonExportFilename(result.repoA.full_name, result.repoB.full_name, format);
+      downloadTextFile(filename, toText(result.repoA, result.repoB), mimeType);
+      setExportStatus(`${label} report downloaded.`);
+    } catch (err) {
+      console.error(`Failed to export ${label}:`, err);
+      setExportStatus(`Failed to export ${label}. Please try again.`);
+    }
   };
 
   const handleCopyShareLink = async () => {
@@ -234,6 +292,15 @@ function RepositoriesCompareContent() {
               )}
             </div>
           </div>
+          <button
+            type="button"
+            onClick={handleSwap}
+            disabled={!repoAQuery && !repoBQuery}
+            className="mx-auto flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-3.5 py-2 text-xs font-semibold hover:bg-muted dark:hover:bg-white/10 transition-colors disabled:opacity-50"
+          >
+            <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+            Swap A ↔ B
+          </button>
           {validationError && (
             <p className="text-sm text-red-600 dark:text-red-400 text-center">{validationError}</p>
           )}
@@ -246,6 +313,7 @@ function RepositoriesCompareContent() {
             {loading ? 'Analyzing...' : 'Compare Repositories'}
           </button>
         </form>
+        <RepoComparisonHistory onSelect={handleSelectHistory} />
       </div>
 
       <ComparisonStatus
@@ -278,18 +346,32 @@ function RepositoriesCompareContent() {
       {result && (
         <div className="space-y-8 animate-fade-in">
           <div className="flex flex-col items-end gap-2">
-            <button
-              type="button"
-              onClick={() => void handleCopyShareLink()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted dark:hover:bg-white/10 transition-colors"
-            >
-              {copied ? (
-                <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-              ) : (
-                <Link2 className="h-3.5 w-3.5" />
-              )}
-              {copied ? 'Link copied' : 'Copy share link'}
-            </button>
+            <div className="flex flex-wrap justify-end gap-2">
+              {(['md', 'json'] as const).map((format) => (
+                <button
+                  key={format}
+                  type="button"
+                  onClick={() => handleExport(format)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted dark:hover:bg-white/10 transition-colors"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  Export {format === 'md' ? 'Markdown' : 'JSON'}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => void handleCopyShareLink()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted dark:hover:bg-white/10 transition-colors"
+              >
+                {copied ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                ) : (
+                  <Link2 className="h-3.5 w-3.5" />
+                )}
+                {copied ? 'Link copied' : 'Copy share link'}
+              </button>
+            </div>
+            <p aria-live="polite" className="text-xs text-muted-foreground">{exportStatus}</p>
             {copyError && (
               <p className="text-xs text-red-600 dark:text-red-400">{copyError}</p>
             )}
