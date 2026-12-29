@@ -9,8 +9,10 @@ import {
   HardDrive,
   Star,
   Users,
+  type LucideIcon,
 } from 'lucide-react';
 import { RepoHealthBadges, resolveRepoHealth } from '@/components/comparison/repo-health';
+import { useRovingFocus } from '@/hooks/use-roving-focus';
 import type { RepoHealth } from '@/lib/repo-health';
 import {
   computeLanguageBreakdown,
@@ -54,6 +56,15 @@ interface RepoSummaryCardProps {
   accent: 'indigo' | 'purple';
 }
 
+interface RepoMetric {
+  name: string;
+  value: string;
+  text: string;
+  icon: LucideIcon;
+  iconClass: string;
+  wide?: boolean;
+}
+
 export function RepoSummaryCard({ repo, accent }: RepoSummaryCardProps) {
   const accentText =
     accent === 'indigo'
@@ -61,6 +72,18 @@ export function RepoSummaryCard({ repo, accent }: RepoSummaryCardProps) {
       : 'text-purple-700 dark:text-purple-300';
   const accentIcon = accent === 'indigo' ? 'text-indigo-500 dark:text-indigo-400' : 'text-purple-500 dark:text-purple-400';
   const repoHref = safeExternalUrl(repo.html_url);
+  const watchers = repo.subscribers_count ?? repo.watchers_count;
+  const language = repo.language || 'None';
+  const metrics: RepoMetric[] = [
+    { name: 'Stars', value: formatNumber(repo.stargazers_count), text: `${formatNumber(repo.stargazers_count)} stars`, icon: Star, iconClass: 'text-amber-500 dark:text-yellow-400' },
+    { name: 'Forks', value: formatNumber(repo.forks_count), text: `${formatNumber(repo.forks_count)} forks`, icon: GitFork, iconClass: 'text-sky-600 dark:text-sky-400' },
+    { name: 'Watchers', value: formatNumber(watchers), text: `${formatNumber(watchers)} watchers`, icon: Eye, iconClass: 'text-purple-600 dark:text-purple-400' },
+    { name: 'Open Issues', value: formatNumber(repo.open_issues_count), text: `${formatNumber(repo.open_issues_count)} open issues`, icon: AlertCircle, iconClass: 'text-red-600 dark:text-red-400' },
+    { name: 'Size', value: formatRepoSize(repo.size), text: formatRepoSize(repo.size), icon: HardDrive, iconClass: accentIcon },
+    { name: 'Contributors', value: formatNumber(repo.contributorCount), text: `${formatNumber(repo.contributorCount)} contributors`, icon: Users, iconClass: accentIcon },
+    { name: 'Primary Language', value: language, text: `Primary Language: ${language}`, icon: FileCode, iconClass: accentIcon, wide: true },
+  ];
+  const getMetricProps = useRovingFocus(metrics.length);
 
   return (
     <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6">
@@ -102,35 +125,23 @@ export function RepoSummaryCard({ repo, accent }: RepoSummaryCardProps) {
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-4 border-t border-border/60 dark:border-white/5 pt-4">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Star className="h-4 w-4 text-amber-500 dark:text-yellow-400 shrink-0" />
-          <span>{formatNumber(repo.stargazers_count)} stars</span>
-        </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <GitFork className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
-          <span>{formatNumber(repo.forks_count)} forks</span>
-        </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Eye className="h-4 w-4 text-purple-600 dark:text-purple-400 shrink-0" />
-          <span>{formatNumber(repo.subscribers_count ?? repo.watchers_count)} watchers</span>
-        </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400 shrink-0" />
-          <span>{formatNumber(repo.open_issues_count)} open issues</span>
-        </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <HardDrive className={`h-4 w-4 shrink-0 ${accentIcon}`} />
-          <span>{formatRepoSize(repo.size)}</span>
-        </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Users className={`h-4 w-4 shrink-0 ${accentIcon}`} />
-          <span>{formatNumber(repo.contributorCount)} contributors</span>
-        </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground col-span-2">
-          <FileCode className={`h-4 w-4 shrink-0 ${accentIcon}`} />
-          <span>Primary Language: {repo.language || 'None'}</span>
-        </div>
+      <div
+        role="group"
+        aria-label={`${repo.full_name} metrics`}
+        className="grid grid-cols-2 gap-4 border-t border-border/60 dark:border-white/5 pt-4"
+      >
+        {metrics.map(({ name, value, text, icon: Icon, iconClass, wide }, index) => (
+          <div
+            key={name}
+            role="img"
+            aria-label={`${name}: ${value}`}
+            className={`flex items-center gap-2 text-sm text-muted-foreground rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background ${wide ? 'col-span-2' : ''}`}
+            {...getMetricProps(index)}
+          >
+            <Icon className={`h-4 w-4 shrink-0 ${iconClass}`} />
+            <span>{text}</span>
+          </div>
+        ))}
       </div>
 
       <RepoHealthBadges health={resolveRepoHealth(repo)} />
