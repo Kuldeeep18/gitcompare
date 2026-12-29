@@ -339,7 +339,7 @@ function CompareView({ result, loading, error, compare }: ReturnType<typeof useC
         {/* Dynamic insights alert block */}
         {result.insights.length > 0 && (
           <div className="rounded-2xl border border-indigo-500/10 bg-indigo-500/5 p-6 space-y-3">
-            <h4 className="text-sm font-bold uppercase tracking-wider text-indigo-400">Platform Insights</h4>
+            <h4 className="text-sm font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Platform Insights</h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {result.insights.map((insight, i) => {
                 const badge = getInsightWinnerBadge(insight.winner, result.userA.user.login, result.userB.user.login);
