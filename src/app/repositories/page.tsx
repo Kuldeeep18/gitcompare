@@ -122,7 +122,26 @@ function RepositoriesCompareContent() {
     [router],
   );
 
+  const resetCompareState = useCallback(() => {
+    setRepoAQuery('');
+    setRepoBQuery('');
+    setLastQueries(null);
+    setLoading(false);
+    setValidationError(null);
+    setError(null);
+    setResult(null);
+  }, []);
+
   useEffect(() => {
+    if (!initialRepo1.trim() && !initialRepo2.trim()) {
+      // Bare /repositories: drop any request in flight and the previous result, back to the empty form.
+      abortRef.current?.abort();
+      abortRef.current = null;
+      hydratedKeyRef.current = null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resets stale state when the URL is cleared
+      resetCompareState();
+      return;
+    }
     const pairKey = `${initialRepo1.trim().toLowerCase()}|${initialRepo2.trim().toLowerCase()}`;
     if (!initialRepo1.trim() || !initialRepo2.trim() || hydratedKeyRef.current === pairKey) {
       return;
@@ -131,7 +150,7 @@ function RepositoriesCompareContent() {
     setRepoAQuery(initialRepo1);
     setRepoBQuery(initialRepo2);
     void runCompare(initialRepo1, initialRepo2, false);
-  }, [initialRepo1, initialRepo2, runCompare]);
+  }, [initialRepo1, initialRepo2, runCompare, resetCompareState]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 

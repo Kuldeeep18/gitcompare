@@ -32,8 +32,19 @@ function AnalyticsContent() {
 
   const handleClearUser = () => {
     setUsername('');
+    setValidationError(null);
     inputUsernameRef.current?.focus();
   };
+
+  const resetAnalyticsState = useCallback(() => {
+    setUsername('');
+    setLastQuery('');
+    setLoading(false);
+    setValidationError(null);
+    setError(null);
+    setProfile(null);
+    setStatusMessage('');
+  }, []);
 
   const fetchAnalytics = useCallback(async (query: string) => {
     abortControllerRef.current?.abort();
@@ -73,11 +84,17 @@ function AnalyticsContent() {
 
   // The URL drives loading, so submits, shared links and leaderboard links all fetch once, here.
   useEffect(() => {
-    if (!urlUsername) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetches external data for the URL
+    if (!urlUsername) {
+      // Bare /analytics: drop any request in flight and the previous result, back to the empty form.
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resets stale state when the URL is cleared
+      resetAnalyticsState();
+      return;
+    }
     void fetchAnalytics(urlUsername);
     return () => abortControllerRef.current?.abort();
-  }, [urlUsername, fetchAnalytics]);
+  }, [urlUsername, fetchAnalytics, resetAnalyticsState]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,7 +150,8 @@ function AnalyticsContent() {
           </div>
           <button
             type="submit"
-            className="rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-3 font-semibold text-white transition-all hover:shadow-lg hover:shadow-indigo-500/20 active:translate-y-0"
+            disabled={loading}
+            className="rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-3 font-semibold text-white transition-all hover:shadow-lg hover:shadow-indigo-500/20 active:translate-y-0 disabled:opacity-60"
           >
             {loading ? 'Analyzing...' : 'Analyze'}
           </button>
