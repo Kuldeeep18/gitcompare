@@ -1,79 +1,215 @@
+
+'use client';
+
+import { useState } from 'react';
 import { contributionNotice } from '@/utils/contribution-availability';
 import { UserProfile } from '@/types/comparison';
+import {
+  HEATMAP_WINDOWS,
+  getHeatmapWeeks,
+  getHeatmapStats,
+  getMonthLabels,
+  describeContribution,
+  type HeatmapWindow,
+} from '@/utils/contribution-heatmap';
 
 interface ContributionHeatmapProps {
   userA: UserProfile;
   userB: UserProfile;
 }
 
-export function ContributionHeatmap({ userA, userB }: ContributionHeatmapProps) {
-  const renderCalendar = (profile: UserProfile) => {
-    const calendar = profile.contributions?.contributionCalendar;
+const cellClass =
+  'size-3 shrink-0 rounded-[2px] bg-muted ring-1 ring-inset ring-border/50';
 
-    if (!calendar) {
-      return (
-        <div className="flex items-center justify-center h-28 border border-border/60 dark:border-white/5 rounded-xl bg-muted/60 dark:bg-white/5 text-muted-foreground text-xs p-4 text-center">
-          {contributionNotice(profile) ?? 'Contribution calendar unavailable.'}
-        </div>
-      );
-    }
+const weekdays = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
 
-    const windowWeeks = 16;
-    const weeks = calendar.weeks.slice(-windowWeeks);
-    const total = weeks
-      .flatMap((week) => week.contributionDays)
-      .reduce((sum, day) => sum + day.contributionCount, 0);
-    const summary = `Last ${windowWeeks} weeks · ${total} contribution${total === 1 ? '' : 's'}`;
-    const cellClass = 'size-3 rounded-[2px] bg-muted ring-1 ring-inset ring-border/50';
-    const colors = calendar.colors ?? ['#9be9a8', '#40c463', '#30a14e', '#216e39'];
+function ProfileHeatmap({
+  profile,
+  windowWeeks,
+}: {
+  profile: UserProfile;
+  windowWeeks: HeatmapWindow;
+}) {
+  const [selectedDay, setSelectedDay] = useState('');
 
+  const calendar = profile.contributions?.contributionCalendar;
+
+  if (!calendar) {
     return (
-      <div className="flex flex-col gap-3 text-xs text-muted-foreground">
-        <p>{summary}</p>
-        <div
-          role="img"
-          aria-label={`@${profile.user.login}: ${summary}`}
-          className="flex gap-1 overflow-x-auto"
-        >
+      <div className="flex items-center justify-center h-28 border border-border/60 dark:border-white/5 rounded-xl bg-muted/60 dark:bg-white/5 text-muted-foreground text-xs p-4 text-center">
+        {contributionNotice(profile) ?? 'Contribution calendar unavailable.'}
+      </div>
+    );
+  }
+
+  const weeks = getHeatmapWeeks(calendar.weeks, windowWeeks);
+  const { total, activeDays, busiestDay } = getHeatmapStats(weeks);
+  const months = getMonthLabels(weeks);
+
+  const summary = `Last ${windowWeeks} weeks · ${total} contribution${total === 1 ? '' : 's'}`;
+
+  const colors = calendar.colors ?? [
+    '#9be9a8',
+    '#40c463',
+    '#30a14e',
+    '#216e39',
+  ];
+
+  return (
+    <div className="flex flex-col gap-3 text-xs text-muted-foreground">
+      <p
+        role="img"
+        aria-label={`@${profile.user.login}: ${summary}`}
+      >
+        {summary}
+      </p>
+
+      <div className="flex flex-wrap gap-4">
+        <span>Active days: {activeDays}</span>
+        <span>Busiest day: {busiestDay}</span>
+      </div>
+
+      <div className="overflow-x-auto pb-2">
+        <div className="flex gap-1 w-max">
+          <div
+            className="flex flex-col gap-1 pr-1"
+            aria-hidden="true"
+          >
+            <div className="h-4" />
+            {weekdays.map((day, index) => (
+              <span key={index} className="h-3 leading-3">
+                {day}
+              </span>
+            ))}
+          </div>
+
           {weeks.map((week, index) => (
-            <div key={index} aria-hidden="true" className="flex flex-col gap-1">
-              {week.contributionDays.map((day) => (
-                <div
-                  key={day.date}
-                  className={cellClass}
-                  style={day.contributionCount ? { backgroundColor: day.color } : undefined}
-                  title={`${day.contributionCount} contributions on ${day.date}`}
-                />
-              ))}
+            <div
+              key={index}
+              className="flex flex-col gap-1 w-3"
+            >
+              <span
+                className="h-4 whitespace-nowrap text-[10px]"
+                aria-hidden="true"
+              >
+                {months[index]}
+              </span>
+
+              {Array.from({ length: 7 }, (_, weekday) => {
+                const day = week.contributionDays.find(
+                  (entry) =>
+                    new Date(`${entry.date}T00:00:00Z`).getUTCDay() ===
+                    weekday,
+                );
+
+                if (!day) {
+                  return (
+                    <span
+                      key={weekday}
+                      className="size-3"
+                      aria-hidden="true"
+                    />
+                  );
+                }
+
+                const description = describeContribution(day);
+
+                return (
+                  <button
+                    key={day.date}
+                    type="button"
+                    className={`${cellClass} cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground`}
+                    style={
+                      day.contributionCount
+                        ? { backgroundColor: day.color }
+                        : undefined
+                    }
+                    title={description}
+                    aria-label={description}
+                    onMouseEnter={() => setSelectedDay(description)}
+                    onFocus={() => setSelectedDay(description)}
+                    onClick={() => setSelectedDay(description)}
+                  />
+                );
+              })}
             </div>
           ))}
         </div>
-        <div className="flex items-center justify-end gap-1" aria-hidden="true">
-          Less
-          <span className={cellClass} />
-          {colors.map((color) => (
-            <span key={color} className={cellClass} style={{ backgroundColor: color }} />
-          ))}
-          More
-        </div>
       </div>
-    );
-  };
+
+      <p aria-live="polite" className="min-h-4">
+        {selectedDay || 'Select a day to inspect its contributions.'}
+      </p>
+
+      <div
+        className="flex items-center justify-end gap-1"
+        aria-hidden="true"
+      >
+        Less
+        <span className={cellClass} />
+
+        {colors.map((color) => (
+          <span
+            key={color}
+            className={cellClass}
+            style={{ backgroundColor: color }}
+          />
+        ))}
+
+        More
+      </div>
+    </div>
+  );
+}
+
+export function ContributionHeatmap({
+  userA,
+  userB,
+}: ContributionHeatmapProps) {
+  const [windowWeeks, setWindowWeeks] =
+    useState<HeatmapWindow>(16);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-      <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6">
-        <h4 className="text-sm font-semibold mb-4 text-muted-foreground">
-          @{userA.user.login}&apos;s Activity Heatmap
-        </h4>
-        {renderCalendar(userA)}
+    <div className="flex flex-col gap-4">
+      <div
+        role="group"
+        aria-label="Contribution timeframe"
+        className="flex items-center justify-end gap-2"
+      >
+        {HEATMAP_WINDOWS.map((weeks) => (
+          <button
+            key={weeks}
+            type="button"
+            aria-pressed={windowWeeks === weeks}
+            onClick={() => setWindowWeeks(weeks)}
+            className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              windowWeeks === weeks
+                ? 'bg-primary text-primary-foreground border-primary'
+                : 'border-border text-muted-foreground hover:bg-muted'
+            }`}
+          >
+            {weeks}w
+          </button>
+        ))}
       </div>
 
-      <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6">
-        <h4 className="text-sm font-semibold mb-4 text-muted-foreground">
-          @{userB.user.login}&apos;s Activity Heatmap
-        </h4>
-        {renderCalendar(userB)}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        {[userA, userB].map((profile, index) => (
+          <div
+            key={`${profile.user.login}-${index}`}
+            className="min-w-0 rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6"
+          >
+            <h4 className="text-sm font-semibold mb-4 text-muted-foreground">
+              @{profile.user.login}&apos;s Activity Heatmap
+            </h4>
+
+            <ProfileHeatmap
+              key={`${profile.user.login}-${windowWeeks}`}
+              profile={profile}
+              windowWeeks={windowWeeks}
+            />
+          </div>
+        ))}
       </div>
     </div>
   );
