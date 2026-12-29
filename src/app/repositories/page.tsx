@@ -136,6 +136,9 @@ function RepositoriesCompareContent() {
       setError(null);
       setValidationError(null);
       setLastQueries(null);
+      setCopied(false);
+      setCopyError(null);
+      setExportStatus('');
       hydratedKeyRef.current = null;
       setLoading(false);
       return;
@@ -150,7 +153,11 @@ function RepositoriesCompareContent() {
     void runCompare(initialRepo1, initialRepo2, false);
   }, [initialRepo1, initialRepo2, runCompare]);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => () => {
+    abortRef.current?.abort();
+    // A replayed effect must restart the comparison cancelled by cleanup.
+    hydratedKeyRef.current = null;
+  }, []);
 
   const handleRepoAClear = () => {
     setRepoAQuery('');

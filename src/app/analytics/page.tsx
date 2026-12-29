@@ -44,6 +44,7 @@ function AnalyticsContent() {
     abortControllerRef.current = controller;
 
     setUsername(query);
+    setValidationError(null);
     setLastQuery(query);
     setError(null);
     setProfile(null);
