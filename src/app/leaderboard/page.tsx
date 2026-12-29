@@ -105,7 +105,7 @@ export default function LeaderboardPage() {
     <div className="container mx-auto px-4 py-12 max-w-4xl">
       <div className="text-center mb-12">
         <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight mb-4 flex items-center justify-center gap-3">
-          <Trophy className="h-8 w-8 text-yellow-400 animate-bounce" />
+          <Trophy className="h-8 w-8 text-yellow-400 animate-bounce motion-reduce:animate-none" />
           <span>Local Leaderboard</span>
         </h1>
         <p className="text-muted-foreground text-sm max-w-md mx-auto">
