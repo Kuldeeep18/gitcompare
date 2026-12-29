@@ -2,14 +2,17 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { Search, Award, BarChart2, Plus, X } from 'lucide-react';
 import { ComparisonSkeleton } from '@/components/shared/loading-skeleton';
 import { ErrorState } from '@/components/shared/error-state';
 import { useLeaderboard } from '@/hooks/use-leaderboard';
 import { buildAnalyticsPath } from '@/lib/leaderboard-actions';
+import { safeExternalUrl } from '@/lib/repo-analytics';
 import { createLeaderboardEntry, getAnalytics } from '@/services/analytics-service';
 import { UserProfile } from '@/types/comparison';
 import { RepositoryHighlights } from '@/components/comparison/repository-highlights';
+import { contributionNotice } from '@/utils/contribution-availability';
 
 function AnalyticsContent() {
   const router = useRouter();
@@ -151,6 +154,12 @@ function AnalyticsContent() {
 
       {profile && analytics && (
         <div className="space-y-8 animate-fade-in">
+          <AnalyticsProfileHeader profile={profile} />
+          {contributionNotice(profile) && (
+            <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-200">
+              {contributionNotice(profile)}
+            </p>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-3">
             <p className="text-sm text-muted-foreground" aria-live="polite">
               {statusMessage}
@@ -227,6 +236,11 @@ function AnalyticsContent() {
                   >
                     <span>{badge.icon}</span>
                     <span>{badge.name}</span>
+                    {badge.earned && (
+                      <span className="uppercase tracking-wide text-[10px] opacity-80">
+                        {badge.tier}
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>
@@ -235,6 +249,42 @@ function AnalyticsContent() {
         </div>
       )}
     </>
+  );
+}
+
+export function AnalyticsProfileHeader({ profile }: { profile: UserProfile }) {
+  const githubUrl = safeExternalUrl(profile.user.html_url);
+  return (
+    <div className="flex flex-col gap-4 rounded-2xl border border-border dark:border-white/10 bg-card/30 p-6 sm:flex-row sm:items-center">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={profile.user.avatar_url}
+        alt={profile.user.name || profile.user.login}
+        className="h-16 w-16 rounded-full object-cover"
+      />
+      <div className="min-w-0 flex-1">
+        <h2 className="truncate text-xl font-bold">{profile.user.name || profile.user.login}</h2>
+        <p className="text-sm font-semibold text-indigo-400">@{profile.user.login}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {githubUrl && (
+          <a
+            href={githubUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-lg border border-border px-3 py-2 text-sm font-semibold"
+          >
+            GitHub
+          </a>
+        )}
+        <Link
+          href={`/compare?user1=${encodeURIComponent(profile.user.login)}`}
+          className="rounded-lg bg-indigo-500 px-3 py-2 text-sm font-semibold text-white"
+        >
+          Compare
+        </Link>
+      </div>
+    </div>
   );
 }
 
