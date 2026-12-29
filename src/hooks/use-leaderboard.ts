@@ -7,12 +7,15 @@ import {
   addToLeaderboard,
   removeFromLeaderboard,
   clearLeaderboard,
+  LEADERBOARD_KEY,
+  LEADERBOARD_UPDATED_EVENT,
 } from '@/services/analytics-service';
 import {
   DEFAULT_LEADERBOARD_DIR,
   DEFAULT_LEADERBOARD_PAGE,
   DEFAULT_LEADERBOARD_PAGE_SIZE,
   DEFAULT_LEADERBOARD_SORT,
+  computeLeaderboardRanks,
   fetchRefreshedLeaderboardEntry,
   type LeaderboardPageSize,
   type LeaderboardQueryState,
@@ -47,10 +50,31 @@ export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
   const controllersRef = useRef<Set<AbortController>>(new Set());
 
   useEffect(() => {
+    const syncFromStorage = () => {
+      const latest = getLeaderboard();
+      setEntries(latest);
+      setSelectedUsers((prev) =>
+        pruneCompareSelection(prev, latest.map((e) => e.username)),
+      );
+    };
+
     // Load after mount so the first client render matches the server HTML.
+    syncFromStorage();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is unavailable during SSR
-    setEntries(getLeaderboard());
     setIsLoaded(true);
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === LEADERBOARD_KEY) {
+        syncFromStorage();
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener(LEADERBOARD_UPDATED_EVENT, syncFromStorage);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(LEADERBOARD_UPDATED_EVENT, syncFromStorage);
+    };
   }, []);
 
   useEffect(() => {
@@ -183,6 +207,8 @@ export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
     return sortDirection === 'asc' ? comparison : -comparison;
   });
 
+  const ranks = computeLeaderboardRanks(entries, sortBy);
+
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filtered = normalizedQuery
     ? sorted.filter((e) => e.username.toLowerCase().includes(normalizedQuery))
@@ -200,6 +226,7 @@ export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
     setPageSize,
     savedEntries: sorted,
     isLoaded,
+    ranks,
     add,
     remove,
     clear,
