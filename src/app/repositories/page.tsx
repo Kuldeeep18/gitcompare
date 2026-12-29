@@ -1,5 +1,6 @@
 'use client';
 
+import { formatNumber } from "@/utils/format";
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
@@ -397,7 +398,7 @@ function RepositoriesCompareContent() {
                 <BarChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="name" tick={{ fill: 'var(--muted-foreground)' }} />
-                  <YAxis tick={{ fill: 'var(--muted-foreground)' }} />
+                  <YAxis tick={{ fill: 'var(--muted-foreground)' }} tickFormatter={(v) => formatNumber(Number(v))} />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: 'var(--popover)',
@@ -405,10 +406,15 @@ function RepositoriesCompareContent() {
                       color: 'var(--popover-foreground)',
                       borderRadius: '8px',
                     }}
+                    formatter={(value) =>
+                      typeof value === 'number'
+                        ? formatNumber(value)
+                        : value
+                    }
                   />
                   <Legend />
-                  <Bar dataKey="A" name={result.repoA.name} fill="#6366f1" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="B" name={result.repoB.name} fill="#a855f7" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="A" name={result.repoA.full_name} fill="#6366f1" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="B" name={result.repoB.full_name} fill="#a855f7" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
