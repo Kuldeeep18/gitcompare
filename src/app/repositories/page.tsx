@@ -116,6 +116,7 @@ function RepositoriesCompareContent() {
         }
       } finally {
         if (abortRef.current === controller) {
+          abortRef.current = null;
           setLoading(false);
         }
       }
@@ -125,6 +126,21 @@ function RepositoriesCompareContent() {
 
   useEffect(() => {
     const pairKey = `${initialRepo1.trim().toLowerCase()}|${initialRepo2.trim().toLowerCase()}`;
+    if (!initialRepo1.trim() && !initialRepo2.trim()) {
+      abortRef.current?.abort();
+      abortRef.current = null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear URL-driven state when parameters are removed
+      setRepoAQuery('');
+      setRepoBQuery('');
+      setResult(null);
+      setError(null);
+      setValidationError(null);
+      setLastQueries(null);
+      hydratedKeyRef.current = null;
+      setLoading(false);
+      return;
+    }
+
     if (!initialRepo1.trim() || !initialRepo2.trim() || hydratedKeyRef.current === pairKey) {
       return;
     }
@@ -148,6 +164,8 @@ function RepositoriesCompareContent() {
 
   const handleCompare = (e: React.FormEvent) => {
     e.preventDefault();
+    if (abortRef.current && !abortRef.current.signal.aborted) return;
+
     hydratedKeyRef.current = `${repoAQuery.trim().toLowerCase()}|${repoBQuery.trim().toLowerCase()}`;
     void runCompare(repoAQuery, repoBQuery, true);
   };
