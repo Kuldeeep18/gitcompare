@@ -13,6 +13,7 @@ import { getInsightWinnerBadge } from '@/utils/repository-highlights';
 import { LanguageChart } from '@/components/comparison/language-chart';
 import { ContributionHeatmap } from '@/components/comparison/contribution-heatmap';
 import { RadarChart } from '@/components/comparison/radar-chart';
+import { ComparisonStatus } from '@/components/comparison/comparison-status';
 import { ComparisonHeader } from '@/components/comparison/comparison-header';
 import { ComparisonSkeleton } from '@/components/shared/loading-skeleton';
 import { ErrorState } from '@/components/shared/error-state';
@@ -30,13 +31,28 @@ import { calculatePdfPageLayout, safeFilenamePart } from '@/utils/pdf-pagination
 import { copyTextToClipboard } from '@/utils/clipboard';
 
 function CompareContent() {
+  const comparison = useComparison();
+  const { result, loading, error } = comparison;
+
+  return (
+    <>
+      <ComparisonStatus
+        loading={loading}
+        error={error}
+        names={result && [result.userA.user.login, result.userB.user.login]}
+      />
+      <CompareView {...comparison} />
+    </>
+  );
+}
+
+function CompareView({ result, loading, error, compare }: ReturnType<typeof useComparison>) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const user1 = searchParams.get('user1');
   const user2 = searchParams.get('user2');
   const [statusMessage, setStatusMessage] = useState<string>('');
 
-  const { result, loading, error, compare } = useComparison();
   const { add } = useLeaderboard();
   const reportRef = useRef<HTMLDivElement>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
