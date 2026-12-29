@@ -241,22 +241,22 @@ export function RepoBreakdownPanels({ repoA, repoB }: RepoBreakdownPanelsProps) 
     <>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6">
-          <h3 className="text-sm font-bold mb-4">Languages · {repoA.name}</h3>
+          <h3 className="text-sm font-bold mb-4">Languages · {repoA.full_name}</h3>
           {renderLanguages(repoA)}
         </div>
         <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6">
-          <h3 className="text-sm font-bold mb-4">Languages · {repoB.name}</h3>
+          <h3 className="text-sm font-bold mb-4">Languages · {repoB.full_name}</h3>
           {renderLanguages(repoB)}
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6">
-          <h3 className="text-sm font-bold mb-4">Top Contributors · {repoA.name}</h3>
+          <h3 className="text-sm font-bold mb-4">Top Contributors · {repoA.full_name}</h3>
           {renderContributors(repoA)}
         </div>
         <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6">
-          <h3 className="text-sm font-bold mb-4">Top Contributors · {repoB.name}</h3>
+          <h3 className="text-sm font-bold mb-4">Top Contributors · {repoB.full_name}</h3>
           {renderContributors(repoB)}
         </div>
       </div>
