@@ -6,6 +6,7 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Toolti
 import { Check, GitCompare, Link2, Search, X } from 'lucide-react';
 import { ChartSkeleton } from '@/components/shared/loading-skeleton';
 import { ErrorState } from '@/components/shared/error-state';
+import { ComparisonStatus } from '@/components/comparison/comparison-status';
 import {
   RepoHealthComparison,
   RepoHealthSkeleton,
@@ -247,8 +248,14 @@ function RepositoriesCompareContent() {
         </form>
       </div>
 
+      <ComparisonStatus
+        loading={loading}
+        error={error}
+        names={result && [result.repoA.full_name, result.repoB.full_name]}
+      />
+
       {loading && (
-        <div className="space-y-8" role="status" aria-live="polite" aria-label="Loading repository comparison">
+        <div className="space-y-8">
           <RepoSummarySkeleton />
           <RepoHealthSkeleton />
           <ChartSkeleton />

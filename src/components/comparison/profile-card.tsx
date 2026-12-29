@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import { MapPin, Briefcase, Calendar, ExternalLink, Globe } from 'lucide-react';
 import { normalizeBlogUrl } from '@/lib/profile-url';
+import { useRovingFocus } from '@/hooks/use-roving-focus';
 import { safeExternalUrl } from '@/lib/repo-analytics';
 import { UserProfile } from '@/types/comparison';
 import { formatAccountAge, formatDate } from '@/utils/format';
@@ -16,6 +17,13 @@ export function ProfileCard({ profile, position }: ProfileCardProps) {
   const profileUrl = safeExternalUrl(user.html_url);
   const blogUrl = normalizeBlogUrl(user.blog);
   const accountAge = formatAccountAge(user.created_at);
+  const metrics = [
+    { name: 'Followers', label: 'Followers', value: user.followers },
+    { name: 'Public Repositories', label: 'Repos', value: user.public_repos },
+    { name: 'Total Stars', label: 'Total Stars', value: stats.totalStars },
+  ];
+  const getMetricProps = useRovingFocus(metrics.length);
+
   return (
     <div className="relative overflow-hidden rounded-2xl border border-border dark:border-white/10 bg-card/40 backdrop-blur-md p-6 transition-all duration-300 hover:border-slate-300 dark:hover:border-white/20">
       {/* Dynamic background glow */}
@@ -52,19 +60,23 @@ export function ProfileCard({ profile, position }: ProfileCardProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-4 border-t border-b border-border/60 dark:border-white/5 py-4 mb-6">
-        <div className="text-center">
-          <p className="text-lg font-bold text-foreground">{user.followers}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Followers</p>
-        </div>
-        <div className="text-center">
-          <p className="text-lg font-bold text-foreground">{user.public_repos}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Repos</p>
-        </div>
-        <div className="text-center">
-          <p className="text-lg font-bold text-foreground">{stats.totalStars}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Total Stars</p>
-        </div>
+      <div
+        role="group"
+        aria-label={`${user.login} metrics`}
+        className="grid grid-cols-3 gap-4 border-t border-b border-border/60 dark:border-white/5 py-4 mb-6"
+      >
+        {metrics.map((metric, index) => (
+          <div
+            key={metric.name}
+            role="img"
+            aria-label={`${metric.name}: ${metric.value}`}
+            className="text-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            {...getMetricProps(index)}
+          >
+            <p className="text-lg font-bold text-foreground">{metric.value}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{metric.label}</p>
+          </div>
+        ))}
       </div>
 
       <div className="space-y-3">
