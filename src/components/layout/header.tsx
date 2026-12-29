@@ -44,7 +44,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border dark:border-white/10 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
-      <div className="container mx-auto flex h-16 items-center justify-between px-4">
+      <div className="container mx-auto flex h-16 items-center justify-between px-4 max-[400px]:px-3">
         <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-80">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -76,13 +76,13 @@ export function Header() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 max-[400px]:gap-1">
           <ThemeToggle />
           
           {/* Mobile menu button */}
           <button
             type="button"
-            className="md:hidden p-2 rounded-lg hover:bg-accent transition-colors"
+            className="inline-flex size-9 items-center justify-center md:hidden rounded-lg hover:bg-accent transition-colors"
             onClick={() => setMenuPath(mobileMenuOpen ? null : pathname)}
             aria-label="Toggle menu"
             aria-expanded={mobileMenuOpen}
