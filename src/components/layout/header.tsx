@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { ThemeToggle } from './theme-toggle';
 import { isActiveNavPath } from './nav-path';
@@ -27,6 +27,7 @@ function navLinkClassName(active: boolean, mobile: boolean): string {
 export function Header() {
   const pathname = usePathname();
   const [menuPath, setMenuPath] = useState<string | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileMenuOpen = menuPath !== null && menuPath === pathname;
 
   useEffect(() => {
@@ -35,6 +36,7 @@ export function Header() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setMenuPath(null);
+        menuButtonRef.current?.focus();
       }
     };
 
@@ -60,7 +62,7 @@ export function Header() {
         </Link>
 
         {/* Desktop Navigation */}
-        <nav className="hidden md:flex items-center gap-1">
+        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1">
           {navLinks.map((link) => {
             const active = isActiveNavPath(pathname, link.href);
             return (
@@ -81,6 +83,7 @@ export function Header() {
           
           {/* Mobile menu button */}
           <button
+            ref={menuButtonRef}
             type="button"
             className="md:hidden p-2 rounded-lg hover:bg-accent transition-colors"
             onClick={() => setMenuPath(mobileMenuOpen ? null : pathname)}
@@ -99,7 +102,7 @@ export function Header() {
           id={MOBILE_NAV_ID}
           className="md:hidden border-t border-border dark:border-white/10 bg-background/95 backdrop-blur-xl"
         >
-          <nav className="container mx-auto px-4 py-4 flex flex-col gap-1">
+          <nav aria-label="Mobile navigation" className="container mx-auto px-4 py-4 flex flex-col gap-1">
             {navLinks.map((link) => {
               const active = isActiveNavPath(pathname, link.href);
               return (
