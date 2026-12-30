@@ -28,7 +28,7 @@ import {
 } from '@/utils/comparison-export';
 import { downloadTextFile } from '@/utils/leaderboard-export';
 import { calculatePdfPageLayout, safeFilenamePart } from '@/utils/pdf-pagination';
-import { copyTextToClipboard } from '@/utils/clipboard';
+import { copyTextToClipboard, legacyCopyText } from '@/utils/clipboard';
 
 function CompareContent() {
   const comparison = useComparison();
@@ -187,29 +187,9 @@ function CompareView({ result, loading, error, compare }: ReturnType<typeof useC
   const handleShare = async () => {
     if (typeof window === 'undefined') return;
 
-    const legacyCopy = (text: string) => {
-      if (typeof document === 'undefined' || !document.body) return false;
-
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.setAttribute('readonly', '');
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-
-      try {
-        return document.execCommand('copy');
-      } catch {
-        return false;
-      } finally {
-        textarea.remove();
-      }
-    };
-
     await copyTextToClipboard(
       window.location.href,
-      { clipboard: navigator.clipboard, legacyCopy },
+      { clipboard: navigator.clipboard, legacyCopy: legacyCopyText },
       {
         onSuccess: () => setStatusMessage('Comparison link copied to clipboard!'),
         onFailure: () => setStatusMessage('Could not copy the comparison link. Please copy it from the address bar.'),
