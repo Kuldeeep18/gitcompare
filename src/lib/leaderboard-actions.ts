@@ -8,6 +8,7 @@ export const LEADERBOARD_SORT_FIELDS = [
   'score',
   'stars',
   'followers',
+  'repos',
   'contributions',
 ] as const;
 
@@ -178,6 +179,40 @@ export function paginateLeaderboardEntries<T>(
     hasPrevious: clampedPage > 1,
     hasNext: clampedPage < totalPages,
   };
+}
+
+/**
+ * Compute each developer's true standing (1-based, competition ranking for ties)
+ * across all saved entries in descending order for `sortBy`, independent of any
+ * active search filter or display sort direction. Keys are lower-cased usernames.
+ */
+export function computeLeaderboardRanks(
+  entries: LeaderboardEntry[],
+  sortBy: keyof LeaderboardEntry,
+): Map<string, number> {
+  const ordered = [...entries].sort((a, b) => {
+    const valA = a[sortBy];
+    const valB = b[sortBy];
+    let diff = 0;
+    if (typeof valA === 'number' && typeof valB === 'number') {
+      diff = valB - valA;
+    } else {
+      diff = String(valB).localeCompare(String(valA));
+    }
+    return diff !== 0 ? diff : a.username.localeCompare(b.username);
+  });
+
+  const ranks = new Map<string, number>();
+  let prevValue: unknown;
+  let prevRank = 0;
+  ordered.forEach((entry, index) => {
+    const value = entry[sortBy];
+    const rank = index > 0 && Object.is(value, prevValue) ? prevRank : index + 1;
+    ranks.set(entry.username.toLowerCase(), rank);
+    prevValue = value;
+    prevRank = rank;
+  });
+  return ranks;
 }
 
 export function toggleCompareSelection(
