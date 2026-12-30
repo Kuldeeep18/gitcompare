@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { ThemeToggle } from './theme-toggle';
 import { isActiveNavPath } from './nav-path';
@@ -28,6 +28,7 @@ export function Header() {
   const pathname = usePathname();
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const mobileMenuOpen = menuPath !== null && menuPath === pathname;
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -35,6 +36,7 @@ export function Header() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setMenuPath(null);
+        menuButtonRef.current?.focus();
       }
     };
 
@@ -44,7 +46,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border dark:border-white/10 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
-      <div className="container mx-auto flex h-16 items-center justify-between px-4">
+      <div className="container mx-auto flex h-16 items-center justify-between px-4 max-[400px]:px-3">
         <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-80">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -60,7 +62,7 @@ export function Header() {
         </Link>
 
         {/* Desktop Navigation */}
-        <nav className="hidden md:flex items-center gap-1">
+        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1">
           {navLinks.map((link) => {
             const active = isActiveNavPath(pathname, link.href);
             return (
@@ -76,13 +78,14 @@ export function Header() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 max-[400px]:gap-1">
           <ThemeToggle />
           
           {/* Mobile menu button */}
           <button
+            ref={menuButtonRef}
             type="button"
-            className="md:hidden p-2 rounded-lg hover:bg-accent transition-colors"
+            className="inline-flex size-9 items-center justify-center md:hidden rounded-lg hover:bg-accent transition-colors"
             onClick={() => setMenuPath(mobileMenuOpen ? null : pathname)}
             aria-label="Toggle menu"
             aria-expanded={mobileMenuOpen}
@@ -99,7 +102,7 @@ export function Header() {
           id={MOBILE_NAV_ID}
           className="md:hidden border-t border-border dark:border-white/10 bg-background/95 backdrop-blur-xl"
         >
-          <nav className="container mx-auto px-4 py-4 flex flex-col gap-1">
+          <nav aria-label="Mobile navigation" className="container mx-auto px-4 py-4 flex flex-col gap-1">
             {navLinks.map((link) => {
               const active = isActiveNavPath(pathname, link.href);
               return (

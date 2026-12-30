@@ -2,14 +2,17 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { Search, Award, BarChart2, Plus, X } from 'lucide-react';
 import { ComparisonSkeleton } from '@/components/shared/loading-skeleton';
 import { ErrorState } from '@/components/shared/error-state';
 import { useLeaderboard } from '@/hooks/use-leaderboard';
 import { buildAnalyticsPath } from '@/lib/leaderboard-actions';
+import { safeExternalUrl } from '@/lib/repo-analytics';
 import { createLeaderboardEntry, getAnalytics } from '@/services/analytics-service';
 import { UserProfile } from '@/types/comparison';
 import { RepositoryHighlights } from '@/components/comparison/repository-highlights';
+import { contributionNotice } from '@/utils/contribution-availability';
 
 function AnalyticsContent() {
   const router = useRouter();
@@ -29,15 +32,19 @@ function AnalyticsContent() {
 
   const handleClearUser = () => {
     setUsername('');
+    setValidationError(null);
     inputUsernameRef.current?.focus();
   };
 
   const fetchAnalytics = useCallback(async (query: string) => {
+    if (abortControllerRef.current && !abortControllerRef.current.signal.aborted) return;
+
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
     setUsername(query);
+    setValidationError(null);
     setLastQuery(query);
     setError(null);
     setProfile(null);
@@ -55,14 +62,17 @@ function AnalyticsContent() {
       }
 
       const userProfile: UserProfile = await res.json();
-      setProfile(userProfile);
+      if (!controller.signal.aborted) {
+        setProfile(userProfile);
+      }
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
         return;
       }
       setError(err instanceof Error ? err.message : 'An error occurred during calculation');
     } finally {
       if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
         setLoading(false);
       }
     }
@@ -70,14 +80,27 @@ function AnalyticsContent() {
 
   // The URL drives loading, so submits, shared links and leaderboard links all fetch once, here.
   useEffect(() => {
-    if (!urlUsername) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetches external data for the URL
+    if (!urlUsername) {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear URL-driven state when parameters are removed
+      setUsername('');
+      setProfile(null);
+      setError(null);
+      setLastQuery('');
+      setValidationError(null);
+      setStatusMessage('');
+      setLoading(false);
+      return;
+    }
     void fetchAnalytics(urlUsername);
     return () => abortControllerRef.current?.abort();
   }, [urlUsername, fetchAnalytics]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (abortControllerRef.current && !abortControllerRef.current.signal.aborted) return;
+
     const query = username.trim();
     if (!query) {
       setValidationError('Please specify a GitHub username');
@@ -130,13 +153,14 @@ function AnalyticsContent() {
           </div>
           <button
             type="submit"
-            className="rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-3 font-semibold text-white transition-all hover:shadow-lg hover:shadow-indigo-500/20 active:translate-y-0"
+            disabled={loading}
+            className="rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-3 font-semibold text-white transition-all hover:shadow-lg hover:shadow-indigo-500/20 active:translate-y-0 disabled:opacity-60"
           >
             {loading ? 'Analyzing...' : 'Analyze'}
           </button>
         </form>
         {validationError && (
-          <p className="text-sm text-red-400 text-center mt-2">{validationError}</p>
+          <p className="text-sm text-red-600 dark:text-red-400 text-center mt-2">{validationError}</p>
         )}
       </div>
 
@@ -151,6 +175,12 @@ function AnalyticsContent() {
 
       {profile && analytics && (
         <div className="space-y-8 animate-fade-in">
+          <AnalyticsProfileHeader profile={profile} />
+          {contributionNotice(profile) && (
+            <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-200">
+              {contributionNotice(profile)}
+            </p>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-3">
             <p className="text-sm text-muted-foreground" aria-live="polite">
               {statusMessage}
@@ -227,6 +257,11 @@ function AnalyticsContent() {
                   >
                     <span>{badge.icon}</span>
                     <span>{badge.name}</span>
+                    {badge.earned && (
+                      <span className="uppercase tracking-wide text-[10px] opacity-80">
+                        {badge.tier}
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>
@@ -235,6 +270,42 @@ function AnalyticsContent() {
         </div>
       )}
     </>
+  );
+}
+
+export function AnalyticsProfileHeader({ profile }: { profile: UserProfile }) {
+  const githubUrl = safeExternalUrl(profile.user.html_url);
+  return (
+    <div className="flex flex-col gap-4 rounded-2xl border border-border dark:border-white/10 bg-card/30 p-6 sm:flex-row sm:items-center">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={profile.user.avatar_url}
+        alt={profile.user.name || profile.user.login}
+        className="h-16 w-16 rounded-full object-cover"
+      />
+      <div className="min-w-0 flex-1">
+        <h2 className="truncate text-xl font-bold">{profile.user.name || profile.user.login}</h2>
+        <p className="text-sm font-semibold text-indigo-400">@{profile.user.login}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {githubUrl && (
+          <a
+            href={githubUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-lg border border-border px-3 py-2 text-sm font-semibold"
+          >
+            GitHub
+          </a>
+        )}
+        <Link
+          href={`/compare?user1=${encodeURIComponent(profile.user.login)}`}
+          className="rounded-lg bg-indigo-500 px-3 py-2 text-sm font-semibold text-white"
+        >
+          Compare
+        </Link>
+      </div>
+    </div>
   );
 }
 
