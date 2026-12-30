@@ -47,11 +47,14 @@ function AnalyticsContent() {
   }, []);
 
   const fetchAnalytics = useCallback(async (query: string) => {
+    if (abortControllerRef.current && !abortControllerRef.current.signal.aborted) return;
+
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
     setUsername(query);
+    setValidationError(null);
     setLastQuery(query);
     setError(null);
     setProfile(null);
@@ -69,14 +72,17 @@ function AnalyticsContent() {
       }
 
       const userProfile: UserProfile = await res.json();
-      setProfile(userProfile);
+      if (!controller.signal.aborted) {
+        setProfile(userProfile);
+      }
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
         return;
       }
       setError(err instanceof Error ? err.message : 'An error occurred during calculation');
     } finally {
       if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
         setLoading(false);
       }
     }
@@ -98,6 +104,8 @@ function AnalyticsContent() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (abortControllerRef.current && !abortControllerRef.current.signal.aborted) return;
+
     const query = username.trim();
     if (!query) {
       setValidationError('Please specify a GitHub username');
@@ -157,7 +165,7 @@ function AnalyticsContent() {
           </button>
         </form>
         {validationError && (
-          <p className="text-sm text-red-400 text-center mt-2">{validationError}</p>
+          <p className="text-sm text-red-600 dark:text-red-400 text-center mt-2">{validationError}</p>
         )}
       </div>
 

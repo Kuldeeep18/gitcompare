@@ -9,7 +9,14 @@ import {
   clearLeaderboard,
 } from '@/services/analytics-service';
 import {
+  DEFAULT_LEADERBOARD_DIR,
+  DEFAULT_LEADERBOARD_PAGE,
+  DEFAULT_LEADERBOARD_PAGE_SIZE,
+  DEFAULT_LEADERBOARD_SORT,
   fetchRefreshedLeaderboardEntry,
+  type LeaderboardPageSize,
+  type LeaderboardQueryState,
+  paginateLeaderboardEntries,
   pruneCompareSelection,
   toggleCompareSelection,
 } from '@/lib/leaderboard-actions';
@@ -17,23 +24,33 @@ import {
 export type LeaderboardSortField = keyof LeaderboardEntry;
 export type LeaderboardSortDirection = 'asc' | 'desc';
 
-export function useLeaderboard() {
+export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
-  const [sortBy, setSortBy] = useState<LeaderboardSortField>('score');
-  const [sortDirection, setSortDirection] = useState<LeaderboardSortDirection>('desc');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<LeaderboardSortField>(
+    initialQuery?.sort ?? DEFAULT_LEADERBOARD_SORT,
+  );
+  const [sortDirection, setSortDirection] = useState<LeaderboardSortDirection>(
+    initialQuery?.dir ?? DEFAULT_LEADERBOARD_DIR,
+  );
+  const [searchQuery, setSearchQuery] = useState(initialQuery?.q ?? '');
+  const [page, setPage] = useState<number>(initialQuery?.page ?? DEFAULT_LEADERBOARD_PAGE);
+  const [pageSize, setPageSize] = useState<LeaderboardPageSize>(
+    initialQuery?.pageSize ?? DEFAULT_LEADERBOARD_PAGE_SIZE,
+  );
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
   const [refreshingUsers, setRefreshingUsers] = useState<Record<string, boolean>>({});
   const [refreshErrors, setRefreshErrors] = useState<Record<string, string>>({});
   const [refreshAllActive, setRefreshAllActive] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
 
+  const [isLoaded, setIsLoaded] = useState(false);
   const controllersRef = useRef<Set<AbortController>>(new Set());
 
   useEffect(() => {
     // Load after mount so the first client render matches the server HTML.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is unavailable during SSR
     setEntries(getLeaderboard());
+    setIsLoaded(true);
   }, []);
 
   useEffect(() => {
@@ -171,9 +188,18 @@ export function useLeaderboard() {
     ? sorted.filter((e) => e.username.toLowerCase().includes(normalizedQuery))
     : sorted;
 
+  const pagination = paginateLeaderboardEntries(filtered, page, pageSize);
+
   return {
     entries: filtered,
+    paginatedEntries: pagination.items,
+    pagination,
+    page: pagination.page,
+    setPage,
+    pageSize,
+    setPageSize,
     savedEntries: sorted,
+    isLoaded,
     add,
     remove,
     clear,
