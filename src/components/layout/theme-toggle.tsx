@@ -16,7 +16,7 @@ export function ThemeToggle() {
 
   if (!mounted) {
     return (
-      <button className="p-2 rounded-lg hover:bg-accent transition-colors" aria-label="Toggle theme">
+      <button className="inline-flex size-9 items-center justify-center rounded-lg hover:bg-accent transition-colors" aria-label="Toggle theme">
         <div className="h-5 w-5" />
       </button>
     );
@@ -24,7 +24,7 @@ export function ThemeToggle() {
 
   return (
     <button
-      className="p-2 rounded-lg hover:bg-accent transition-colors"
+      className="inline-flex size-9 items-center justify-center rounded-lg hover:bg-accent transition-colors"
       onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
       aria-label="Toggle theme"
     >
