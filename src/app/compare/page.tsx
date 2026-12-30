@@ -17,7 +17,9 @@ import { ComparisonStatus } from '@/components/comparison/comparison-status';
 import { ComparisonHeader } from '@/components/comparison/comparison-header';
 import { ComparisonSkeleton } from '@/components/shared/loading-skeleton';
 import { ErrorState } from '@/components/shared/error-state';
-import { Download, Share2, Plus, ArrowLeft } from 'lucide-react';
+import { ComparisonHistory } from '@/components/landing/comparison-history';
+import { SearchBar } from '@/components/landing/search-bar';
+import { ArrowLeftRight, ChevronDown, Download, Share2, Plus, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
@@ -46,12 +48,15 @@ function CompareContent() {
   );
 }
 
-function CompareView({ result, loading, error, compare }: ReturnType<typeof useComparison>) {
+const COMPARE_LAUNCHER_ID = 'compare-another-pair-panel';
+
+export function CompareView({ result, loading, error, compare }: ReturnType<typeof useComparison>) {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const user1 = searchParams.get('user1');
-  const user2 = searchParams.get('user2');
+  const user1 = searchParams.get('user1')?.trim() ?? '';
+  const user2 = searchParams.get('user2')?.trim() ?? '';
   const [statusMessage, setStatusMessage] = useState<string>('');
+  const [launcherPairKey, setLauncherPairKey] = useState<string | null>(null);
 
   const { add } = useLeaderboard();
   const reportRef = useRef<HTMLDivElement>(null);
@@ -200,11 +205,22 @@ function CompareView({ result, loading, error, compare }: ReturnType<typeof useC
   if (!user1 || !user2) {
     return (
       <div className="container mx-auto px-4 py-16 text-center">
-        <ErrorState
-          title="Invalid Usernames"
-          message="Please make sure to enter two usernames from the Home page."
-          onRetry={() => router.push('/')}
-        />
+        <div className="mx-auto max-w-2xl">
+          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-4">
+            Compare Developers
+          </h1>
+          <p className="text-base md:text-lg text-muted-foreground mb-10">
+            Enter two GitHub usernames to compare profiles, repositories, languages, and activity side by side.
+          </p>
+        </div>
+        <div className="mb-12 w-full">
+          <SearchBar
+            key={JSON.stringify([user1, user2])}
+            initialUserA={user1}
+            initialUserB={user2}
+          />
+        </div>
+        <ComparisonHistory />
       </div>
     );
   }
@@ -241,6 +257,16 @@ function CompareView({ result, loading, error, compare }: ReturnType<typeof useC
 
   if (!result) return null;
 
+  const canonicalA = result.userA.user.login || user1;
+  const canonicalB = result.userB.user.login || user2;
+  const currentPairKey = JSON.stringify([canonicalA, canonicalB]);
+  const launcherOpen = launcherPairKey !== null && launcherPairKey === currentPairKey;
+
+  const handleSwap = () => {
+    setLauncherPairKey(null);
+    router.push(`/compare?user1=${encodeURIComponent(canonicalB)}&user2=${encodeURIComponent(canonicalA)}`);
+  };
+
   return (
     <div className="container mx-auto px-4 py-12">
       {/* Top Bar Navigation & Actions */}
@@ -253,6 +279,27 @@ function CompareView({ result, loading, error, compare }: ReturnType<typeof useC
         </Link>
 
         <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={handleSwap}
+            aria-label={`Swap ${canonicalA} and ${canonicalB}`}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            <ArrowLeftRight className="h-4 w-4" aria-hidden="true" /> Swap A ↔ B
+          </button>
+          <button
+            type="button"
+            onClick={() => setLauncherPairKey(launcherOpen ? null : currentPairKey)}
+            aria-expanded={launcherOpen}
+            aria-controls={COMPARE_LAUNCHER_ID}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            Compare another pair
+            <ChevronDown
+              className={`h-4 w-4 transition-transform ${launcherOpen ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
+          </button>
           <button
             onClick={handleAddToLeaderboard}
             className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors"
@@ -283,6 +330,20 @@ function CompareView({ result, loading, error, compare }: ReturnType<typeof useC
           </button>
         </div>
       </div>
+
+      {launcherOpen && (
+        <div
+          id={COMPARE_LAUNCHER_ID}
+          className="mb-8 rounded-2xl border border-border dark:border-white/10 bg-card/40 backdrop-blur-sm p-6"
+        >
+          <SearchBar
+            key={currentPairKey}
+            initialUserA={canonicalA}
+            initialUserB={canonicalB}
+            onCompare={() => setLauncherPairKey(null)}
+          />
+        </div>
+      )}
 
       <div aria-live="polite">
         {statusMessage !== '' && (
