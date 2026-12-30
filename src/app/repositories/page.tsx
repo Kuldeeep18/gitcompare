@@ -21,7 +21,7 @@ import {
 import { RepoComparisonHistory } from '@/components/comparison/repo-comparison-history';
 import { saveRepoHistory } from '@/lib/repo-comparison-history';
 import { downloadTextFile } from '@/utils/leaderboard-export';
-import { copyTextToClipboard } from '@/utils/clipboard';
+import { copyTextToClipboard, legacyCopyText } from '@/utils/clipboard';
 import {
   formatRepoComparisonJSON,
   formatRepoComparisonMarkdown,
@@ -234,29 +234,9 @@ function RepositoriesCompareContent() {
 
     const shareUrl = `${window.location.origin}/repositories?${params.toString()}`;
 
-    const legacyCopy = (text: string) => {
-      if (typeof document === 'undefined' || !document.body) return false;
-
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.setAttribute('readonly', '');
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-
-      try {
-        return document.execCommand('copy');
-      } catch {
-        return false;
-      } finally {
-        textarea.remove();
-      }
-    };
-
     await copyTextToClipboard(
       shareUrl,
-      { clipboard: navigator.clipboard, legacyCopy },
+      { clipboard: navigator.clipboard, legacyCopy: legacyCopyText },
       {
         onSuccess: () => {
           if (!isMountedRef.current) return;

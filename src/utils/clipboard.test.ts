@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { copyTextToClipboard } from './clipboard';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { copyTextToClipboard, legacyCopyText } from './clipboard';
 
 describe('copyTextToClipboard', () => {
   it('copies with the Clipboard API and invokes the success callback', async () => {
@@ -91,5 +91,73 @@ describe('copyTextToClipboard', () => {
     expect(legacyCopy).toHaveBeenCalledOnce();
     expect(onFailure).toHaveBeenCalledOnce();
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+});
+describe('legacyCopyText', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('returns false when document is unavailable', () => {
+    vi.stubGlobal('document', undefined);
+
+    expect(legacyCopyText('https://example.com')).toBe(false);
+  });
+
+  it('copies text using the legacy fallback and removes the textarea', () => {
+    const textarea = {
+      value: '',
+      style: {
+        position: '',
+        opacity: '',
+      },
+      setAttribute: vi.fn(),
+      select: vi.fn(),
+      remove: vi.fn(),
+    };
+
+    const mockDocument = {
+      body: {
+        appendChild: vi.fn(),
+      },
+      createElement: vi.fn(() => textarea),
+      execCommand: vi.fn(() => true),
+    };
+
+    vi.stubGlobal('document', mockDocument);
+
+    expect(legacyCopyText('https://example.com')).toBe(true);
+    expect(mockDocument.createElement).toHaveBeenCalledWith('textarea');
+    expect(mockDocument.body.appendChild).toHaveBeenCalledWith(textarea);
+    expect(mockDocument.execCommand).toHaveBeenCalledWith('copy');
+    expect(textarea.remove).toHaveBeenCalledOnce();
+  });
+
+  it('returns false and removes the textarea when copying throws', () => {
+    const textarea = {
+      value: '',
+      style: {
+        position: '',
+        opacity: '',
+      },
+      setAttribute: vi.fn(),
+      select: vi.fn(),
+      remove: vi.fn(),
+    };
+
+    const mockDocument = {
+      body: {
+        appendChild: vi.fn(),
+      },
+      createElement: vi.fn(() => textarea),
+      execCommand: vi.fn(() => {
+        throw new Error('copy failed');
+      }),
+    };
+
+    vi.stubGlobal('document', mockDocument);
+
+    expect(legacyCopyText('https://example.com')).toBe(false);
+    expect(textarea.remove).toHaveBeenCalledOnce();
   });
 });
