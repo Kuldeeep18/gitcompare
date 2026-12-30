@@ -162,8 +162,20 @@ describe('GET /api/github/repos health signals', () => {
     expect(res.status).toBe(404);
   });
 
-  it('returns 400 for a missing or malformed repo parameter', async () => {
-    expect((await GET(request())).status).toBe(400);
-    expect((await GET(request('noslash'))).status).toBe(400);
+  it.each([undefined, '', 'noslash', 'owner/', '/repo', 'a/b/c', 'a b/c', 'a/b c', 'a/b?'])(
+    'rejects %s before calling GitHub',
+    async (repo) => {
+      const fetch = stubGitHub({});
+      const response = await GET(request(repo));
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toContain('owner/repo');
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('trims surrounding whitespace and accepts repository punctuation', async () => {
+    const fetch = stubGitHub({});
+    expect((await GET(request('  org-1/my_repo.js  '))).status).toBe(200);
+    expect(String(fetch.mock.calls[0][0])).toContain('/repos/org-1/my_repo.js');
   });
 });
