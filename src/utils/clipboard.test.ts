@@ -73,4 +73,23 @@ describe('copyTextToClipboard', () => {
     expect(onSuccess).not.toHaveBeenCalled();
     expect(onFailure).toHaveBeenCalledOnce();
   });
+
+  it('reports failure when the legacy fallback throws', async () => {
+    const legacyCopy = vi.fn().mockImplementation(() => {
+      throw new Error('copy failed');
+    });
+    const onSuccess = vi.fn();
+    const onFailure = vi.fn();
+
+    const copied = await copyTextToClipboard(
+      'https://example.com/compare',
+      { legacyCopy },
+      { onSuccess, onFailure },
+    );
+
+    expect(copied).toBe(false);
+    expect(legacyCopy).toHaveBeenCalledOnce();
+    expect(onFailure).toHaveBeenCalledOnce();
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
 });

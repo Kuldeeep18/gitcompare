@@ -21,6 +21,7 @@ import {
 import { RepoComparisonHistory } from '@/components/comparison/repo-comparison-history';
 import { saveRepoHistory } from '@/lib/repo-comparison-history';
 import { downloadTextFile } from '@/utils/leaderboard-export';
+import { copyTextToClipboard } from '@/utils/clipboard';
 import {
   formatRepoComparisonJSON,
   formatRepoComparisonMarkdown,
@@ -48,6 +49,8 @@ function RepositoriesCompareContent() {
   const repoBRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const hydratedKeyRef = useRef<string | null>(null);
+  const copiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
 
   const runCompare = useCallback(
     async (rawA: string, rawB: string, syncUrl: boolean) => {
@@ -136,6 +139,20 @@ function RepositoriesCompareContent() {
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  useEffect(() => {
+    isMountedRef.current = true;
+
+    return () => {
+      isMountedRef.current = false;
+
+      if (copiedTimeoutRef.current !== null) {
+        clearTimeout(copiedTimeoutRef.current);
+        copiedTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
+
   const handleRepoAClear = () => {
     setRepoAQuery('');
     repoARef.current?.focus();
@@ -201,19 +218,74 @@ function RepositoriesCompareContent() {
 
   const handleCopyShareLink = async () => {
     if (!result || typeof window === 'undefined') return;
+
+    if (copiedTimeoutRef.current !== null) {
+      clearTimeout(copiedTimeoutRef.current);
+      copiedTimeoutRef.current = null;
+    }
+
+    setCopied(false);
     setCopyError(null);
+
     const params = new URLSearchParams({
       repo1: result.repoA.full_name,
       repo2: result.repoB.full_name,
     });
+
     const shareUrl = `${window.location.origin}/repositories?${params.toString()}`;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopyError('Unable to copy link automatically. Please copy the URL from your address bar.');
-    }
+
+    const legacyCopy = (text: string) => {
+      if (typeof document === 'undefined' || !document.body) return false;
+
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      try {
+        return document.execCommand('copy');
+      } catch {
+        return false;
+      } finally {
+        textarea.remove();
+      }
+    };
+
+    await copyTextToClipboard(
+      shareUrl,
+      { clipboard: navigator.clipboard, legacyCopy },
+      {
+        onSuccess: () => {
+          if (!isMountedRef.current) return;
+
+          if (copiedTimeoutRef.current !== null) {
+            clearTimeout(copiedTimeoutRef.current);
+            copiedTimeoutRef.current = null;
+          }
+
+          setCopyError(null);
+          setCopied(true);
+
+          copiedTimeoutRef.current = setTimeout(() => {
+            if (!isMountedRef.current) return;
+
+            setCopied(false);
+            copiedTimeoutRef.current = null;
+          }, 2000);
+        },
+        onFailure: () => {
+          if (!isMountedRef.current) return;
+
+          setCopied(false);
+          setCopyError(
+            'Unable to copy link automatically. Please copy the URL from your address bar.',
+          );
+        },
+      },
+    );
   };
 
   const chartData = result
