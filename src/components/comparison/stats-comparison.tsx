@@ -29,15 +29,17 @@ const metricDescriptions: Record<string, string> = {
 export function StatsComparison({ result }: StatsComparisonProps) {
   const { userA, userB } = result;
 
-  const metrics: MetricComparison[] = [
+  const availableA = userA.contributionsAvailable ?? (userA.contributions !== null);
+  const availableB = userB.contributionsAvailable ?? (userB.contributions !== null);
+  const metrics: (MetricComparison & { requiresContributions?: boolean })[] = [
     { label: 'Followers', valueA: userA.user.followers, valueB: userB.user.followers },
     { label: 'Public Repositories', valueA: userA.user.public_repos, valueB: userB.user.public_repos },
     { label: 'Total Stars', valueA: userA.stats.totalStars, valueB: userB.stats.totalStars },
     { label: 'Total Forks', valueA: userA.stats.totalForks, valueB: userB.stats.totalForks },
-    { label: 'Contributions', valueA: userA.stats.totalContributions, valueB: userB.stats.totalContributions },
-    { label: 'Max Streak', valueA: userA.stats.longestStreak, valueB: userB.stats.longestStreak, format: 'days' },
-    { label: 'Pull Requests', valueA: userA.stats.totalPRs, valueB: userB.stats.totalPRs },
-    { label: 'Issues Created', valueA: userA.stats.totalIssues, valueB: userB.stats.totalIssues },
+    { label: 'Contributions', requiresContributions: true, valueA: userA.stats.totalContributions, valueB: userB.stats.totalContributions },
+    { label: 'Max Streak', requiresContributions: true, valueA: userA.stats.longestStreak, valueB: userB.stats.longestStreak, format: 'days' },
+    { label: 'Pull Requests', requiresContributions: true, valueA: userA.stats.totalPRs, valueB: userB.stats.totalPRs },
+    { label: 'Issues Created', requiresContributions: true, valueA: userA.stats.totalIssues, valueB: userB.stats.totalIssues },
   ];
 
   const getMetricProps = useRovingFocus(metrics.length);
@@ -51,18 +53,23 @@ export function StatsComparison({ result }: StatsComparisonProps) {
 
         <div role="group" aria-label="Head-to-head metrics" className="space-y-6">
           {metrics.map((metric, i) => {
-            const total = metric.valueA + metric.valueB;
+            const showA = !metric.requiresContributions || availableA;
+            const showB = !metric.requiresContributions || availableB;
+            const comparable = showA && showB;
+            const total = comparable ? metric.valueA + metric.valueB : 0;
             const pctA = total > 0 ? (metric.valueA / total) * 100 : 50;
             const pctB = total > 0 ? (metric.valueB / total) * 100 : 50;
 
-            const isWinA = metric.valueA > metric.valueB;
-            const isWinB = metric.valueB > metric.valueA;
+            const isWinA = comparable && metric.valueA > metric.valueB;
+            const isWinB = comparable && metric.valueB > metric.valueA;
 
             const formatVal = (val: number) => {
-              if (metric.format === 'days') return `${val} days`;
+              if (metric.format === 'days') return val === 1 ? '1 day' : `${val} days`;
               return formatNumber(val);
             };
 
+            const displayA = showA ? formatVal(metric.valueA) : 'N/A';
+            const displayB = showB ? formatVal(metric.valueB) : 'N/A';
             const description = metricDescriptions[metric.label];
 
             return (
@@ -70,14 +77,14 @@ export function StatsComparison({ result }: StatsComparisonProps) {
                 <div className="flex items-center justify-between text-sm">
                   <span
                     role="img"
-                    aria-label={`${userA.user.login} ${metric.label}: ${formatVal(metric.valueA)}`}
+                    aria-label={`${userA.user.login} ${metric.label}: ${displayA}`}
                     className={`font-semibold ${
                       isWinA
                         ? 'text-indigo-400 font-bold'
                         : 'text-muted-foreground'
                     }`}
                   >
-                    {formatVal(metric.valueA)}
+                    {displayA}
                   </span>
 
                   {description ? (
@@ -86,7 +93,7 @@ export function StatsComparison({ result }: StatsComparisonProps) {
                         <button
                           type="button"
                           className="font-medium text-center text-xs uppercase tracking-wider text-muted-foreground underline decoration-dotted underline-offset-4 cursor-help focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 rounded-sm"
-                          aria-label={`${metric.label}: ${userA.user.login} ${formatVal(metric.valueA)}, ${userB.user.login} ${formatVal(metric.valueB)}. ${description}`}
+                          aria-label={`${metric.label}: ${userA.user.login} ${displayA}, ${userB.user.login} ${displayB}. ${description}`}
                           {...getMetricProps(i)}
                         >
                           {metric.label}
@@ -113,14 +120,14 @@ export function StatsComparison({ result }: StatsComparisonProps) {
 
                   <span
                     role="img"
-                    aria-label={`${userB.user.login} ${metric.label}: ${formatVal(metric.valueB)}`}
+                    aria-label={`${userB.user.login} ${metric.label}: ${displayB}`}
                     className={`font-semibold ${
                       isWinB
                         ? 'text-purple-400 font-bold'
                         : 'text-muted-foreground'
                     }`}
                   >
-                    {formatVal(metric.valueB)}
+                    {displayB}
                   </span>
                 </div>
 

@@ -84,7 +84,12 @@ describe('comparison card metrics', () => {
 
   it('names the user behind each head-to-head value', () => {
     const html = renderToStaticMarkup(
-      createElement(StatsComparison, { result: { userA, userB, insights: [], winner: [] } }),
+      createElement(StatsComparison, { result: {
+        userA: { ...userA, contributionsAvailable: true },
+        userB: { ...userB, contributionsAvailable: true },
+        insights: [],
+        winner: [],
+      } }),
     );
     expect(html).toContain('aria-label="octo Public Repositories: 45"');
     expect(html).toContain('aria-label="hubot Public Repositories: 12"');
