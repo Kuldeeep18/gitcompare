@@ -139,7 +139,7 @@ function AnalyticsContent() {
           </button>
         </form>
         {validationError && (
-          <p className="text-sm text-red-400 text-center mt-2">{validationError}</p>
+          <p className="text-sm text-red-600 dark:text-red-400 text-center mt-2">{validationError}</p>
         )}
       </div>
 
