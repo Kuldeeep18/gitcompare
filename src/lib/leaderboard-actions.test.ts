@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { makeProfile } from '@/test/factories';
+import { validateGitHubUsername } from './comparison-usernames';
 import {
   buildAnalyticsPath,
   buildComparePath,
+  buildLeaderboardQuery,
   fetchRefreshedLeaderboardEntry,
+  paginateLeaderboardEntries,
+  parseLeaderboardQuery,
   pruneCompareSelection,
   toggleCompareSelection,
 } from './leaderboard-actions';
@@ -82,5 +86,184 @@ describe('fetchRefreshedLeaderboardEntry', () => {
     await expect(
       fetchRefreshedLeaderboardEntry('octocat', { fetchImpl: fetchMock }),
     ).rejects.toThrow(/Invalid profile payload/);
+  });
+
+  it('throws server error message on 404 not found', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'GitHub user not found' }), {
+        status: 404,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    await expect(
+      fetchRefreshedLeaderboardEntry('no-such-user-123', { fetchImpl: fetchMock }),
+    ).rejects.toThrow('GitHub user not found');
+  });
+
+  it('forwards AbortSignal and rejects when aborted', async () => {
+    const controller = new AbortController();
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('The operation was aborted.', 'AbortError'));
+        });
+      });
+    });
+
+    const promise = fetchRefreshedLeaderboardEntry('octocat', {
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      signal: controller.signal,
+    });
+    controller.abort();
+    await expect(promise).rejects.toThrow(/aborted/i);
+  });
+});
+
+describe('validateGitHubUsername', () => {
+  it('accepts valid GitHub usernames and trims whitespace', () => {
+    expect(validateGitHubUsername('  octo-cat  ')).toEqual({ username: 'octo-cat' });
+    expect(validateGitHubUsername('a')).toEqual({ username: 'a' });
+    expect(validateGitHubUsername('user123')).toEqual({ username: 'user123' });
+  });
+
+  it('rejects empty and malformed usernames', () => {
+    expect('error' in validateGitHubUsername('')).toBe(true);
+    expect('error' in validateGitHubUsername('   ')).toBe(true);
+    expect('error' in validateGitHubUsername('-octocat')).toBe(true);
+    expect('error' in validateGitHubUsername('octocat-')).toBe(true);
+    expect('error' in validateGitHubUsername('octo--cat')).toBe(true);
+    expect('error' in validateGitHubUsername('octo cat')).toBe(true);
+    expect('error' in validateGitHubUsername('a'.repeat(40))).toBe(true);
+  });
+});
+
+describe('leaderboard query helpers', () => {
+  it('returns defaults when query params are missing or invalid', () => {
+    expect(parseLeaderboardQuery('')).toEqual({
+      q: '',
+      sort: 'score',
+      dir: 'desc',
+      page: 1,
+      pageSize: 10,
+    });
+
+    expect(
+      parseLeaderboardQuery('q=%20%20&sort=invalid&dir=sideways&page=-2&pageSize=99'),
+    ).toEqual({
+      q: '',
+      sort: 'score',
+      dir: 'desc',
+      page: 1,
+      pageSize: 10,
+    });
+  });
+
+  it('parses valid query params from string and URLSearchParams', () => {
+    const params = new URLSearchParams('q=octo&sort=stars&dir=asc&page=3&pageSize=25');
+    expect(parseLeaderboardQuery(params)).toEqual({
+      q: 'octo',
+      sort: 'stars',
+      dir: 'asc',
+      page: 3,
+      pageSize: 25,
+    });
+  });
+
+  it('serializes non-default params, omits defaults, and preserves unrelated params', () => {
+    expect(buildLeaderboardQuery({})).toBe('');
+    expect(
+      buildLeaderboardQuery(
+        { q: 'alice', sort: 'followers', dir: 'asc', page: 2, pageSize: 50 },
+        'utm_source=dev&page=99',
+      ),
+    ).toBe('utm_source=dev&q=alice&sort=followers&dir=asc&page=2&pageSize=50');
+
+    // Removing search query keeps unrelated params.
+    expect(
+      buildLeaderboardQuery(
+        { q: '', sort: 'score', dir: 'desc', page: 1, pageSize: 10 },
+        'utm_source=dev&q=alice&sort=stars',
+      ),
+    ).toBe('utm_source=dev');
+  });
+
+  it('round-trips through build and parse consistently', () => {
+    const original = {
+      q: 'torvalds',
+      sort: 'contributions' as const,
+      dir: 'asc' as const,
+      page: 2,
+      pageSize: 25 as const,
+    };
+    const qs = buildLeaderboardQuery(original);
+    expect(parseLeaderboardQuery(qs)).toEqual(original);
+  });
+});
+
+describe('paginateLeaderboardEntries', () => {
+  const sample = Array.from({ length: 23 }, (_, i) => ({
+    username: `user-${i + 1}`,
+    score: 100 - i,
+  }));
+
+  it('handles empty datasets gracefully', () => {
+    expect(paginateLeaderboardEntries([], 1, 10)).toEqual({
+      items: [],
+      page: 1,
+      pageSize: 10,
+      totalItems: 0,
+      totalPages: 1,
+      startIndex: 0,
+      endIndex: 0,
+      hasPrevious: false,
+      hasNext: false,
+    });
+  });
+
+  it('handles fewer entries than page size', () => {
+    const small = sample.slice(0, 4);
+    const result = paginateLeaderboardEntries(small, 1, 10);
+    expect(result.items).toHaveLength(4);
+    expect(result.page).toBe(1);
+    expect(result.totalPages).toBe(1);
+    expect(result.startIndex).toBe(1);
+    expect(result.endIndex).toBe(4);
+    expect(result.hasPrevious).toBe(false);
+    expect(result.hasNext).toBe(false);
+  });
+
+  it('paginates across multiple pages and handles the last page', () => {
+    const page1 = paginateLeaderboardEntries(sample, 1, 10);
+    expect(page1.items.map((e) => e.username)).toEqual(sample.slice(0, 10).map((e) => e.username));
+    expect(page1.startIndex).toBe(1);
+    expect(page1.endIndex).toBe(10);
+    expect(page1.totalPages).toBe(3);
+    expect(page1.hasPrevious).toBe(false);
+    expect(page1.hasNext).toBe(true);
+
+    const page3 = paginateLeaderboardEntries(sample, 3, 10);
+    expect(page3.items.map((e) => e.username)).toEqual(sample.slice(20, 23).map((e) => e.username));
+    expect(page3.startIndex).toBe(21);
+    expect(page3.endIndex).toBe(23);
+    expect(page3.hasPrevious).toBe(true);
+    expect(page3.hasNext).toBe(false);
+  });
+
+  it('clamps invalid or out-of-range page numbers without mutating input', () => {
+    const copy = [...sample];
+    expect(paginateLeaderboardEntries(sample, 0, 10).page).toBe(1);
+    expect(paginateLeaderboardEntries(sample, -5, 10).page).toBe(1);
+    expect(paginateLeaderboardEntries(sample, Number.NaN, 10).page).toBe(1);
+    expect(paginateLeaderboardEntries(sample, 99, 10).page).toBe(3);
+    expect(sample).toEqual(copy);
+  });
+
+  it('works cleanly with search filtering and sorting combined', () => {
+    const filteredAndSorted = sample
+      .filter((e) => e.username.includes('1'))
+      .sort((a, b) => a.score - b.score);
+    const result = paginateLeaderboardEntries(filteredAndSorted, 1, 10);
+    expect(result.totalItems).toBe(filteredAndSorted.length);
+    expect(result.items[0].score).toBeLessThanOrEqual(result.items[result.items.length - 1].score);
   });
 });
