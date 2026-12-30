@@ -89,6 +89,7 @@ function LeaderboardContent() {
     setPageSize,
     savedEntries,
     isLoaded,
+    ranks,
     add,
     remove,
     clear,
@@ -437,6 +438,7 @@ function LeaderboardContent() {
                     <th scope="col" className="py-4 px-6 text-center">Dev Score</th>
                     <th scope="col" className="py-4 px-6 text-center">Stars</th>
                     <th scope="col" className="py-4 px-6 text-center">Followers</th>
+                    <th scope="col" className="py-4 px-6 text-center">Repos</th>
                     <th scope="col" className="py-4 px-6 text-center">Activity</th>
                     <th scope="col" className="py-4 px-4 w-28 text-center">Actions</th>
                   </tr>
@@ -468,7 +470,7 @@ function LeaderboardContent() {
                           />
                         </td>
                         <td className="py-4 px-4 text-center font-bold text-muted-foreground">
-                          {pagination.startIndex + idx}
+                          {ranks.get(entry.username.toLowerCase()) ?? pagination.startIndex + idx}
                         </td>
                         <td className="py-4 px-6">
                           <div className="flex items-center gap-3">
@@ -493,6 +495,7 @@ function LeaderboardContent() {
                         <td className="py-4 px-6 text-center font-extrabold text-indigo-700 dark:text-indigo-300">{entry.score}</td>
                         <td className="py-4 px-6 text-center text-sm font-semibold">{formatNumber(entry.stars)}</td>
                         <td className="py-4 px-6 text-center text-sm font-semibold">{formatNumber(entry.followers)}</td>
+                        <td className="py-4 px-6 text-center text-sm font-semibold">{formatNumber(entry.repos)}</td>
                         <td className="py-4 px-6 text-center text-sm font-semibold">{formatNumber(entry.contributions)}</td>
                         <td className="py-4 px-4 text-center">
                           <div className="inline-flex items-center gap-1">
