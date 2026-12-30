@@ -1,4 +1,5 @@
 import * as Tooltip from '@radix-ui/react-tooltip';
+import { useRovingFocus } from '@/hooks/use-roving-focus';
 import { ComparisonResult, MetricComparison } from '@/types/comparison';
 import { formatNumber } from '@/utils/format';
 
@@ -39,6 +40,8 @@ export function StatsComparison({ result }: StatsComparisonProps) {
     { label: 'Issues Created', valueA: userA.stats.totalIssues, valueB: userB.stats.totalIssues },
   ];
 
+  const getMetricProps = useRovingFocus(metrics.length);
+
   return (
     <Tooltip.Provider delayDuration={300}>
       <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6">
@@ -46,7 +49,7 @@ export function StatsComparison({ result }: StatsComparisonProps) {
           Head-to-Head Comparison
         </h3>
 
-        <div className="space-y-6">
+        <div role="group" aria-label="Head-to-head metrics" className="space-y-6">
           {metrics.map((metric, i) => {
             const total = metric.valueA + metric.valueB;
             const pctA = total > 0 ? (metric.valueA / total) * 100 : 50;
@@ -66,6 +69,8 @@ export function StatsComparison({ result }: StatsComparisonProps) {
               <div key={i} className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
                   <span
+                    role="img"
+                    aria-label={`${userA.user.login} ${metric.label}: ${formatVal(metric.valueA)}`}
                     className={`font-semibold ${
                       isWinA
                         ? 'text-indigo-400 font-bold'
@@ -81,7 +86,8 @@ export function StatsComparison({ result }: StatsComparisonProps) {
                         <button
                           type="button"
                           className="font-medium text-center text-xs uppercase tracking-wider text-muted-foreground underline decoration-dotted underline-offset-4 cursor-help focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 rounded-sm"
-                          aria-label={`${metric.label}: ${description}`}
+                          aria-label={`${metric.label}: ${userA.user.login} ${formatVal(metric.valueA)}, ${userB.user.login} ${formatVal(metric.valueB)}. ${description}`}
+                          {...getMetricProps(i)}
                         >
                           {metric.label}
                         </button>
@@ -92,10 +98,10 @@ export function StatsComparison({ result }: StatsComparisonProps) {
                           side="top"
                           align="center"
                           sideOffset={6}
-                          className="z-50 max-w-xs rounded-lg border border-border dark:border-white/10 bg-slate-900 px-3 py-2 text-xs leading-relaxed text-white shadow-xl"
+                          className="z-50 max-w-xs rounded-lg border border-border dark:border-white/10 bg-popover px-3 py-2 text-xs leading-relaxed text-popover-foreground shadow-xl"
                         >
                           {description}
-                          <Tooltip.Arrow className="fill-slate-900" />
+                          <Tooltip.Arrow className="fill-popover" />
                         </Tooltip.Content>
                       </Tooltip.Portal>
                     </Tooltip.Root>
@@ -106,6 +112,8 @@ export function StatsComparison({ result }: StatsComparisonProps) {
                   )}
 
                   <span
+                    role="img"
+                    aria-label={`${userB.user.login} ${metric.label}: ${formatVal(metric.valueB)}`}
                     className={`font-semibold ${
                       isWinB
                         ? 'text-purple-400 font-bold'

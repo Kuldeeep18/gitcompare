@@ -30,14 +30,71 @@ Built specifically for GSSoC contributors, this repository is fully ready for de
 
 ---
 
+
+## 📡 API Endpoints
+
+GitCompare uses Next.js API routes to retrieve developer and repository information from GitHub.
+
+| Endpoint | Query Parameters | Description |
+|---|---|---|
+| `/api/github/compare` | `userA`, `userB` | Compares two GitHub developer profiles. |
+| `/api/github/user` | `username` | Retrieves information about a GitHub user. |
+| `/api/github/repos` | `repo` | Retrieves repository details. |
+
+### Example Requests
+
+**Compare developers:**
+`/api/github/compare?userA=octocat&userB=torvalds`
+
+**Retrieve a user:**
+`/api/github/user?username=octocat`
+
+**Retrieve repository details:**
+`/api/github/repos?repo=facebook/react`
+
+---
+
+
+## 📥 Export Formats
+
+GitCompare supports exporting comparison reports and leaderboard data.
+
+### Developer Comparison
+- **PDF:** Downloads a visual comparison report.
+- **Markdown:** Downloads a formatted comparison report.
+- **JSON:** Downloads structured comparison data.
+
+### Leaderboard
+- **CSV:** Exports leaderboard entries in tabular format.
+- **JSON:** Exports leaderboard entries as structured data.
+
+Exports are generated on the client side and downloaded directly to the user's device.
+
+---
+
+## 🔗 URL Deep Linking
+
+GitCompare supports URL query parameters to open specific comparisons and analytics pages directly.
+
+| Query Parameters | Purpose |
+|---|---|
+| `?user1=<username>&user2=<username>` | Opens a comparison between two GitHub developers. |
+| `?repo1=<owner/repo>&repo2=<owner/repo>` | Opens a comparison between two GitHub repositories. |
+| `?username=<username>` | Opens analytics for a specific GitHub user. |
+
+These links can be shared with others to access specific comparisons and analytics pages.
+
+---
+
 ## 🛠️ Tech Stack
 
-- **Framework:** Next.js 15 (App Router)
+- **Framework:** Next.js 16 (App Router)
 - **Language:** TypeScript
 - **Styling:** Tailwind CSS (v4)
 - **Charts:** Recharts
 - **PDF Engines:** html2canvas + jsPDF
 - **Theme Support:** next-themes (Dark / Light mode support)
+- **Testing:** Vitest
 
 ---
 
@@ -55,9 +112,9 @@ Follow these simple steps to run GitCompare locally:
    npm install
    ```
 3. **Environment Setup:**
-   Create a `.env.local` file at the root of the project:
-   ```env
-   GITHUB_TOKEN=your_personal_access_token_here
+   Copy [`.env.example`](.env.example) to `.env.local` at the root of the project, then uncomment `GITHUB_TOKEN` and set it to your token:
+   ```bash
+   cp .env.example .env.local
    ```
    *Note: Personal Access Tokens can be generated in GitHub Developer settings. They raise the API query limit from 60 to 5,000 requests/hour.*
 4. **Start the local server:**
@@ -66,6 +123,10 @@ Follow these simple steps to run GitCompare locally:
    ```
 5. **Preview the app:**
    Open [http://localhost:3000](http://localhost:3000) on your local browser.
+6. **Run the tests:**
+   ```bash
+   npm test
+   ```
 
 ---
 
@@ -75,10 +136,10 @@ Follow these simple steps to run GitCompare locally:
 src/
 ├── app/                  # Route layouts, pages and API endpoints
 ├── components/           # Reusable layout and custom visual cards
-├── features/             # Feature logic
 ├── hooks/                # Custom React state hooks
 ├── lib/                  # GitHub REST/GraphQL connection utilities
-├── services/             # Analytics and leaderboard database controllers
+├── services/             # Analytics and comparison services; the leaderboard is saved in localStorage
+├── test/                 # Test data factories
 ├── types/                # TypeScript interfaces
 ├── utils/                # Date/number formatting and algorithms
 ```
@@ -108,7 +169,7 @@ GitCompare optionally supports Upstash Redis REST API caching to reduce repeated
 
 ### Environment Variables
 
-Add these variables to your .env.local file:
+Set these variables in your .env.local file (they are listed in `.env.example`):
 
 ```env
 UPSTASH_REDIS_REST_URL=your_upstash_redis_rest_url

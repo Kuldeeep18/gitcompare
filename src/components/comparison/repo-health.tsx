@@ -24,6 +24,7 @@ export interface RepoHealthCarrier {
   archived?: boolean;
   fork?: boolean;
   default_branch?: string;
+  full_name?: string;
 }
 
 /**
@@ -269,13 +270,13 @@ export function RepoHealthComparison({
           <thead>
             <tr className="border-b border-border dark:border-white/10 text-xs uppercase tracking-wide text-muted-foreground">
               <th scope="col" className="py-2 pr-4 text-left font-semibold text-indigo-700 dark:text-indigo-300 break-all">
-                {repoA.name}
+                {repoA.full_name ?? repoA.name}
               </th>
               <th scope="col" className="py-2 px-4 text-center font-semibold">
                 Signal
               </th>
               <th scope="col" className="py-2 pl-4 text-right font-semibold text-purple-700 dark:text-purple-300 break-all">
-                {repoB.name}
+                {repoB.full_name ?? repoB.name}
               </th>
             </tr>
           </thead>

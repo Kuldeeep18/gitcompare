@@ -33,7 +33,13 @@ export const LANGUAGE_COLORS: Record<string, string> = {
   'Jupyter Notebook': '#DA5B0B',
   Dockerfile: '#384d54',
   Makefile: '#427819',
-  default: '#8b8b8b',
+  Zig: '#ec915c',
+  Gleam: '#ffaff3',
+  Erlang: '#B83998',
+  OCaml: '#ef7a08',
+  Julia: '#a270ba',
+  Perl: '#0298c3',
+  default: '#8b949e',
 };
 
 export const CHART_COLORS = [

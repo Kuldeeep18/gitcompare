@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   GITHUB_REQUEST_TIMEOUT_MS,
+  GitHubApiError,
   fetchGitHubWithTimeout,
   getRateLimitError,
+  mapGitHubErrorToResponse,
 } from './github-request';
 
 const NOW = Date.parse('2026-12-19T00:00:00.000Z');
@@ -218,5 +220,35 @@ describe('fetchGitHubWithTimeout', () => {
     await expect(
       fetchGitHubWithTimeout('https://api.github.com/users/x')
     ).rejects.toThrow(/fetch failed/);
+  });
+});
+
+describe('mapGitHubErrorToResponse (#53)', () => {
+  it('maps GitHubApiError statuses and attaches Retry-After on 429', () => {
+    expect(mapGitHubErrorToResponse(new GitHubApiError('Not found: /x', 404), 'fb')).toEqual({
+      status: 404,
+      message: 'Not found: /x',
+    });
+    expect(mapGitHubErrorToResponse(new GitHubApiError('Rate limited. Resets at ...', 429, 45), 'fb')).toEqual({
+      status: 429,
+      message: 'Rate limited. Resets at ...',
+      headers: { 'Retry-After': '45' },
+    });
+    expect(mapGitHubErrorToResponse(new GitHubApiError('GitHub API request timed out after 10s', 504), 'fb')).toEqual({
+      status: 504,
+      message: 'GitHub API request timed out after 10s',
+    });
+    expect(mapGitHubErrorToResponse(new GitHubApiError('GitHub API error: 503 Service Unavailable', 502), 'fb')).toEqual({
+      status: 502,
+      message: 'GitHub API error: 503 Service Unavailable',
+    });
+  });
+
+  it('falls back to message matching for plain Error instances', () => {
+    expect(mapGitHubErrorToResponse(new Error('GitHub API request timed out after 10s'), 'fb').status).toBe(504);
+    expect(mapGitHubErrorToResponse(new Error('GitHub API error: 502 Bad Gateway'), 'fb').status).toBe(502);
+    expect(mapGitHubErrorToResponse(new Error('Rate limited. Resets at unknown'), 'fb').status).toBe(429);
+    expect(mapGitHubErrorToResponse(new Error('Not found: ghost'), 'fb').status).toBe(404);
+    expect(mapGitHubErrorToResponse(new Error('Unexpected'), 'fb').status).toBe(500);
   });
 });

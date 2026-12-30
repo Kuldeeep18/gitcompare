@@ -13,10 +13,13 @@ import { getInsightWinnerBadge } from '@/utils/repository-highlights';
 import { LanguageChart } from '@/components/comparison/language-chart';
 import { ContributionHeatmap } from '@/components/comparison/contribution-heatmap';
 import { RadarChart } from '@/components/comparison/radar-chart';
+import { ComparisonStatus } from '@/components/comparison/comparison-status';
 import { ComparisonHeader } from '@/components/comparison/comparison-header';
 import { ComparisonSkeleton } from '@/components/shared/loading-skeleton';
 import { ErrorState } from '@/components/shared/error-state';
-import { Download, Share2, Plus, ArrowLeft } from 'lucide-react';
+import { ComparisonHistory } from '@/components/landing/comparison-history';
+import { SearchBar } from '@/components/landing/search-bar';
+import { ArrowLeftRight, ChevronDown, Download, Share2, Plus, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
@@ -27,15 +30,34 @@ import {
 } from '@/utils/comparison-export';
 import { downloadTextFile } from '@/utils/leaderboard-export';
 import { calculatePdfPageLayout, safeFilenamePart } from '@/utils/pdf-pagination';
+import { copyTextToClipboard, legacyCopyText } from '@/utils/clipboard';
 
 function CompareContent() {
+  const comparison = useComparison();
+  const { result, loading, error } = comparison;
+
+  return (
+    <>
+      <ComparisonStatus
+        loading={loading}
+        error={error}
+        names={result && [result.userA.user.login, result.userB.user.login]}
+      />
+      <CompareView {...comparison} />
+    </>
+  );
+}
+
+const COMPARE_LAUNCHER_ID = 'compare-another-pair-panel';
+
+export function CompareView({ result, loading, error, compare }: ReturnType<typeof useComparison>) {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const user1 = searchParams.get('user1');
-  const user2 = searchParams.get('user2');
+  const user1 = searchParams.get('user1')?.trim() ?? '';
+  const user2 = searchParams.get('user2')?.trim() ?? '';
   const [statusMessage, setStatusMessage] = useState<string>('');
+  const [launcherPairKey, setLauncherPairKey] = useState<string | null>(null);
 
-  const { result, loading, error, compare } = useComparison();
   const { add } = useLeaderboard();
   const reportRef = useRef<HTMLDivElement>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
@@ -169,22 +191,36 @@ function CompareContent() {
 
   const handleShare = async () => {
     if (typeof window === 'undefined') return;
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setStatusMessage('Comparison link copied to clipboard!');
-    } catch {
-      setStatusMessage('Could not copy the link. Please copy it from the address bar.');
-    }
+
+    await copyTextToClipboard(
+      window.location.href,
+      { clipboard: navigator.clipboard, legacyCopy: legacyCopyText },
+      {
+        onSuccess: () => setStatusMessage('Comparison link copied to clipboard!'),
+        onFailure: () => setStatusMessage('Could not copy the comparison link. Please copy it from the address bar.'),
+      },
+    );
   };
 
   if (!user1 || !user2) {
     return (
       <div className="container mx-auto px-4 py-16 text-center">
-        <ErrorState
-          title="Invalid Usernames"
-          message="Please make sure to enter two usernames from the Home page."
-          onRetry={() => router.push('/')}
-        />
+        <div className="mx-auto max-w-2xl">
+          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-4">
+            Compare Developers
+          </h1>
+          <p className="text-base md:text-lg text-muted-foreground mb-10">
+            Enter two GitHub usernames to compare profiles, repositories, languages, and activity side by side.
+          </p>
+        </div>
+        <div className="mb-12 w-full">
+          <SearchBar
+            key={JSON.stringify([user1, user2])}
+            initialUserA={user1}
+            initialUserB={user2}
+          />
+        </div>
+        <ComparisonHistory />
       </div>
     );
   }
@@ -221,6 +257,16 @@ function CompareContent() {
 
   if (!result) return null;
 
+  const canonicalA = result.userA.user.login || user1;
+  const canonicalB = result.userB.user.login || user2;
+  const currentPairKey = JSON.stringify([canonicalA, canonicalB]);
+  const launcherOpen = launcherPairKey !== null && launcherPairKey === currentPairKey;
+
+  const handleSwap = () => {
+    setLauncherPairKey(null);
+    router.push(`/compare?user1=${encodeURIComponent(canonicalB)}&user2=${encodeURIComponent(canonicalA)}`);
+  };
+
   return (
     <div className="container mx-auto px-4 py-12">
       {/* Top Bar Navigation & Actions */}
@@ -234,16 +280,39 @@ function CompareContent() {
 
         <div className="flex flex-wrap items-center justify-center gap-3">
           <button
+            type="button"
+            onClick={handleSwap}
+            aria-label={`Swap ${canonicalA} and ${canonicalB}`}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            <ArrowLeftRight className="h-4 w-4" aria-hidden="true" /> Swap A ↔ B
+          </button>
+          <button
+            type="button"
+            onClick={() => setLauncherPairKey(launcherOpen ? null : currentPairKey)}
+            aria-expanded={launcherOpen}
+            aria-controls={COMPARE_LAUNCHER_ID}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            Compare another pair
+            <ChevronDown
+              className={`h-4 w-4 transition-transform ${launcherOpen ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
+          </button>
+          <button
             onClick={handleAddToLeaderboard}
             className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors"
           >
             <Plus className="h-4 w-4" /> Save to Leaderboard
           </button>
           <button
+            type="button"
             onClick={handleShare}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors"
+            aria-label="Copy comparison link"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            <Share2 className="h-4 w-4" /> Share URL
+            <Share2 className="h-4 w-4" /> Share Comparison
           </button>
           {(['md', 'json'] as const).map(format => (
             <button key={format} type="button" onClick={() => handleExportText(format)}
@@ -262,9 +331,23 @@ function CompareContent() {
         </div>
       </div>
 
+      {launcherOpen && (
+        <div
+          id={COMPARE_LAUNCHER_ID}
+          className="mb-8 rounded-2xl border border-border dark:border-white/10 bg-card/40 backdrop-blur-sm p-6"
+        >
+          <SearchBar
+            key={currentPairKey}
+            initialUserA={canonicalA}
+            initialUserB={canonicalB}
+            onCompare={() => setLauncherPairKey(null)}
+          />
+        </div>
+      )}
+
       <div aria-live="polite">
         {statusMessage !== '' && (
-          <p className="text-sm text-muted-foreground border border-white/10 rounded-lg px-4 py-2 w-fit bg-muted">
+          <p className="text-sm text-muted-foreground border border-border dark:border-white/10 rounded-lg px-4 py-2 w-fit bg-muted">
             {statusMessage}
           </p>
         )}
@@ -297,7 +380,7 @@ function CompareContent() {
         {/* Dynamic insights alert block */}
         {result.insights.length > 0 && (
           <div className="rounded-2xl border border-indigo-500/10 bg-indigo-500/5 p-6 space-y-3">
-            <h4 className="text-sm font-bold uppercase tracking-wider text-indigo-400">Platform Insights</h4>
+            <h4 className="text-sm font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Platform Insights</h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {result.insights.map((insight, i) => {
                 const badge = getInsightWinnerBadge(insight.winner, result.userA.user.login, result.userB.user.login);
