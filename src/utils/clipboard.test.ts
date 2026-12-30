@@ -101,6 +101,12 @@ describe('legacyCopyText', () => {
   it('returns false when document is unavailable', () => {
     vi.stubGlobal('document', undefined);
 
+    expect(legacyCopyText('test')).toBe(false);
+  });
+
+  it('returns false when document.body is unavailable', () => {
+    vi.stubGlobal('document', { body: null });
+
     expect(legacyCopyText('https://example.com')).toBe(false);
   });
 
@@ -126,8 +132,12 @@ describe('legacyCopyText', () => {
 
     vi.stubGlobal('document', mockDocument);
 
-    expect(legacyCopyText('https://example.com')).toBe(true);
+    const text = '[https://example.com](https://example.com)';
+    expect(legacyCopyText(text)).toBe(true);
     expect(mockDocument.createElement).toHaveBeenCalledWith('textarea');
+    expect(textarea.value).toBe(text);
+    expect(textarea.setAttribute).toHaveBeenCalledWith('readonly', '');
+    expect(textarea.select).toHaveBeenCalledOnce();
     expect(mockDocument.body.appendChild).toHaveBeenCalledWith(textarea);
     expect(mockDocument.execCommand).toHaveBeenCalledWith('copy');
     expect(textarea.remove).toHaveBeenCalledOnce();

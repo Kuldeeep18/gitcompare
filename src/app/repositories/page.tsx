@@ -51,6 +51,7 @@ function RepositoriesCompareContent() {
   const hydratedKeyRef = useRef<string | null>(null);
   const copiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = useRef(true);
+  const copyAttemptRef = useRef(0);
 
   const runCompare = useCallback(
     async (rawA: string, rawB: string, syncUrl: boolean) => {
@@ -219,6 +220,8 @@ function RepositoriesCompareContent() {
   const handleCopyShareLink = async () => {
     if (!result || typeof window === 'undefined') return;
 
+    const copyAttempt = ++copyAttemptRef.current;
+
     if (copiedTimeoutRef.current !== null) {
       clearTimeout(copiedTimeoutRef.current);
       copiedTimeoutRef.current = null;
@@ -240,6 +243,7 @@ function RepositoriesCompareContent() {
       {
         onSuccess: () => {
           if (!isMountedRef.current) return;
+          if (copyAttempt !== copyAttemptRef.current) return;
 
           if (copiedTimeoutRef.current !== null) {
             clearTimeout(copiedTimeoutRef.current);
@@ -258,6 +262,7 @@ function RepositoriesCompareContent() {
         },
         onFailure: () => {
           if (!isMountedRef.current) return;
+          if (copyAttempt !== copyAttemptRef.current) return;
 
           setCopied(false);
           setCopyError(
