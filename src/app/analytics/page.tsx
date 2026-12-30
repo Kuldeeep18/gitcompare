@@ -32,15 +32,19 @@ function AnalyticsContent() {
 
   const handleClearUser = () => {
     setUsername('');
+    setValidationError(null);
     inputUsernameRef.current?.focus();
   };
 
   const fetchAnalytics = useCallback(async (query: string) => {
+    if (abortControllerRef.current && !abortControllerRef.current.signal.aborted) return;
+
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
     setUsername(query);
+    setValidationError(null);
     setLastQuery(query);
     setError(null);
     setProfile(null);
@@ -58,14 +62,17 @@ function AnalyticsContent() {
       }
 
       const userProfile: UserProfile = await res.json();
-      setProfile(userProfile);
+      if (!controller.signal.aborted) {
+        setProfile(userProfile);
+      }
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
         return;
       }
       setError(err instanceof Error ? err.message : 'An error occurred during calculation');
     } finally {
       if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
         setLoading(false);
       }
     }
@@ -73,14 +80,27 @@ function AnalyticsContent() {
 
   // The URL drives loading, so submits, shared links and leaderboard links all fetch once, here.
   useEffect(() => {
-    if (!urlUsername) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetches external data for the URL
+    if (!urlUsername) {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear URL-driven state when parameters are removed
+      setUsername('');
+      setProfile(null);
+      setError(null);
+      setLastQuery('');
+      setValidationError(null);
+      setStatusMessage('');
+      setLoading(false);
+      return;
+    }
     void fetchAnalytics(urlUsername);
     return () => abortControllerRef.current?.abort();
   }, [urlUsername, fetchAnalytics]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (abortControllerRef.current && !abortControllerRef.current.signal.aborted) return;
+
     const query = username.trim();
     if (!query) {
       setValidationError('Please specify a GitHub username');
@@ -133,7 +153,8 @@ function AnalyticsContent() {
           </div>
           <button
             type="submit"
-            className="rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-3 font-semibold text-white transition-all hover:shadow-lg hover:shadow-indigo-500/20 active:translate-y-0"
+            disabled={loading}
+            className="rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-3 font-semibold text-white transition-all hover:shadow-lg hover:shadow-indigo-500/20 active:translate-y-0 disabled:opacity-60"
           >
             {loading ? 'Analyzing...' : 'Analyze'}
           </button>
