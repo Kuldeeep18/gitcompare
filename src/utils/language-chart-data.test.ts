@@ -70,4 +70,96 @@ describe('buildLanguageChartSlices', () => {
       }),
     ).toBe('TypeScript: 40% (8 repos)');
   });
+  it.each([0, -1, -5])(
+  'returns an empty array when maxSlices is %i',
+  (maxSlices) => {
+    const langs = [makeLang('TypeScript', 5, 100)];
+
+    expect(buildLanguageChartSlices(langs, maxSlices)).toEqual([]);
+  },
+);
+it('respects a custom maximum number of individual slices', () => {
+  const langs = [
+    makeLang('TypeScript', 5, 50),
+    makeLang('Python', 3, 30),
+    makeLang('Java', 2, 20),
+  ];
+
+  expect(buildLanguageChartSlices(langs, 1)).toEqual([
+    {
+      name: 'TypeScript',
+      value: 50,
+      count: 5,
+      color: '#3178c6',
+    },
+    {
+      name: 'Other',
+      value: 50,
+      count: 5,
+      color: '#6b7280',
+    },
+  ]);
+});
+it.each([NaN, Infinity, -Infinity])(
+  'ignores a non-finite percentage (%s) when aggregating Other',
+  (percentage) => {
+    const langs = [
+      makeLang('TypeScript', 5, 80),
+      makeLang('Python', 2, 20),
+      makeLang('Java', 1, percentage),
+    ];
+
+    const slices = buildLanguageChartSlices(langs, 1);
+
+    expect(slices).toHaveLength(2);
+    expect(slices[1]).toEqual({
+      name: 'Other',
+      value: 20,
+      count: 3,
+      color: '#6b7280',
+    });
+  },
+);
+it('omits the Other slice when remaining languages have no value or count', () => {
+  const langs = [
+    makeLang('TypeScript', 5, 100),
+    makeLang('Python', 0, 0),
+  ];
+
+  expect(buildLanguageChartSlices(langs, 1)).toEqual([
+    {
+      name: 'TypeScript',
+      value: 100,
+      count: 5,
+      color: '#3178c6',
+    },
+  ]);
+});
+it('retains the Other slice when percentages are invalid but repo counts exist', () => {
+  const langs = [
+    makeLang('TypeScript', 5, 100),
+    makeLang('Python', 2, NaN),
+    makeLang('Java', 1, Infinity),
+  ];
+
+  const slices = buildLanguageChartSlices(langs, 1);
+
+  expect(slices[1]).toEqual({
+    name: 'Other',
+    value: 0,
+    count: 3,
+    color: '#6b7280',
+  });
+});
+it('rounds the aggregated percentage to one decimal place', () => {
+  const langs = [
+    makeLang('TypeScript', 5, 66.66),
+    makeLang('Python', 2, 16.67),
+    makeLang('Java', 2, 16.67),
+  ];
+
+  const slices = buildLanguageChartSlices(langs, 1);
+
+  expect(slices[1].value).toBe(33.3);
+});
 });
