@@ -5,6 +5,7 @@ import {
   buildAnalyticsPath,
   buildComparePath,
   buildLeaderboardQuery,
+  computeLeaderboardRanks,
   fetchRefreshedLeaderboardEntry,
   paginateLeaderboardEntries,
   parseLeaderboardQuery,
@@ -265,5 +266,41 @@ describe('paginateLeaderboardEntries', () => {
     const result = paginateLeaderboardEntries(filteredAndSorted, 1, 10);
     expect(result.totalItems).toBe(filteredAndSorted.length);
     expect(result.items[0].score).toBeLessThanOrEqual(result.items[result.items.length - 1].score);
+  });
+});
+
+describe('computeLeaderboardRanks (#123)', () => {
+  const sample = [
+    { username: 'Alice', avatarUrl: '', score: 90, stars: 100, followers: 50, repos: 10, contributions: 300, addedAt: '2026-01-01T00:00:00Z' },
+    { username: 'Bob', avatarUrl: '', score: 70, stars: 400, followers: 20, repos: 45, contributions: 100, addedAt: '2026-01-02T00:00:00Z' },
+    { username: 'Charlie', avatarUrl: '', score: 70, stars: 250, followers: 80, repos: 25, contributions: 500, addedAt: '2026-01-03T00:00:00Z' },
+    { username: 'Dana', avatarUrl: '', score: 40, stars: 10, followers: 5, repos: 5, contributions: 20, addedAt: '2026-01-04T00:00:00Z' },
+  ];
+
+  it('ranks entries descending for score with competition ranking for ties', () => {
+    const ranks = computeLeaderboardRanks(sample, 'score');
+    expect(ranks.get('alice')).toBe(1);
+    expect(ranks.get('bob')).toBe(2);
+    expect(ranks.get('charlie')).toBe(2);
+    expect(ranks.get('dana')).toBe(4);
+  });
+
+  it('ranks entries accurately by repos and stars independently of list order', () => {
+    const reversed = [...sample].reverse();
+    const repoRanks = computeLeaderboardRanks(reversed, 'repos');
+    expect(repoRanks.get('bob')).toBe(1);
+    expect(repoRanks.get('charlie')).toBe(2);
+    expect(repoRanks.get('alice')).toBe(3);
+    expect(repoRanks.get('dana')).toBe(4);
+
+    const starRanks = computeLeaderboardRanks(reversed, 'stars');
+    expect(starRanks.get('bob')).toBe(1);
+    expect(starRanks.get('charlie')).toBe(2);
+    expect(starRanks.get('alice')).toBe(3);
+    expect(starRanks.get('dana')).toBe(4);
+  });
+
+  it('returns an empty map when no entries exist', () => {
+    expect(computeLeaderboardRanks([], 'score').size).toBe(0);
   });
 });
