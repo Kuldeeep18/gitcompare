@@ -2,12 +2,18 @@
 
 import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { GitCompare, Search, ArrowRight, X } from 'lucide-react';
+import { ArrowLeftRight, GitCompare, Search, ArrowRight, X } from 'lucide-react';
 
-export function SearchBar() {
+export interface SearchBarProps {
+  initialUserA?: string;
+  initialUserB?: string;
+  onCompare?: () => void;
+}
+
+export function SearchBar({ initialUserA = '', initialUserB = '', onCompare }: SearchBarProps) {
   const router = useRouter();
-  const [userA, setUserA] = useState('');
-  const [userB, setUserB] = useState('');
+  const [userA, setUserA] = useState(initialUserA);
+  const [userB, setUserB] = useState(initialUserB);
   const [error, setError] = useState<string | null>(null);
   const inputARef = useRef<HTMLInputElement>(null);
   const inputBRef = useRef<HTMLInputElement>(null);
@@ -20,6 +26,12 @@ export function SearchBar() {
   const handleClearB = () => {
     setUserB('');
     inputBRef.current?.focus();
+  };
+
+  const handleSwap = () => {
+    setUserA(userB);
+    setUserB(userA);
+    setError(null);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -40,6 +52,7 @@ export function SearchBar() {
     }
 
     router.push(`/compare?user1=${encodeURIComponent(trimmedA)}&user2=${encodeURIComponent(trimmedB)}`);
+    onCompare?.();
   };
 
   return (
@@ -96,6 +109,17 @@ export function SearchBar() {
             </div>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={handleSwap}
+          disabled={!userA && !userB}
+          aria-label="Swap Developer A and Developer B usernames"
+          className="mx-auto flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-3.5 py-2 text-xs font-semibold hover:bg-muted dark:hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
+          <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+          Swap A ↔ B
+        </button>
 
         {error && (
           <p className="text-sm text-red-600 dark:text-red-400 text-center animate-shake">{error}</p>
