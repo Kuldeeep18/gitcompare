@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { compareUsers } from '@/services/comparison-service';
+import { GitHubApiError } from '@/lib/github-request';
 import { GET } from './route';
 
 vi.mock('@/services/comparison-service', () => ({ compareUsers: vi.fn() }));
@@ -25,11 +26,19 @@ describe('GET /api/github/compare', () => {
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(service).not.toHaveBeenCalled();
   });
-  it.each([['Not found', 404], ['Rate limited', 429], ['Unexpected failure', 500]] as const)('maps %s without caching', async (message, status) => {
+  it.each([['Not found', 404], ['Rate limited', 429], ['Unexpected failure', 500], ['GitHub API error: 503', 502], ['GitHub API request timed out', 504]] as const)('maps %s without caching', async (message, status) => {
     service.mockRejectedValue(new Error(message));
     const response = await GET(request('userA=octocat&userB=hubot'));
     expect(response.status).toBe(status);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.json()).toEqual({ error: message });
+  });
+  it('preserves Retry-After alongside no-store for a structured rate-limit error', async () => {
+    service.mockRejectedValue(new GitHubApiError('Rate limited', 429, 45));
+    const response = await GET(request('userA=octocat&userB=hubot'));
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBe('45');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(await response.json()).toEqual({ error: 'Rate limited' });
   });
 });
