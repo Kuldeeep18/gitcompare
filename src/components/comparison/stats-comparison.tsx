@@ -29,15 +29,18 @@ const metricDescriptions: Record<string, string> = {
 export function StatsComparison({ result }: StatsComparisonProps) {
   const { userA, userB } = result;
 
-  const metrics: MetricComparison[] = [
+  const availableA = userA.contributionsAvailable ?? userA.contributions !== null;
+  const availableB = userB.contributionsAvailable ?? userB.contributions !== null;
+
+  const metrics: (MetricComparison & { requiresContributions?: boolean })[] = [
     { label: 'Followers', valueA: userA.user.followers, valueB: userB.user.followers },
     { label: 'Public Repositories', valueA: userA.user.public_repos, valueB: userB.user.public_repos },
     { label: 'Total Stars', valueA: userA.stats.totalStars, valueB: userB.stats.totalStars },
     { label: 'Total Forks', valueA: userA.stats.totalForks, valueB: userB.stats.totalForks },
-    { label: 'Contributions', valueA: userA.stats.totalContributions, valueB: userB.stats.totalContributions },
-    { label: 'Max Streak', valueA: userA.stats.longestStreak, valueB: userB.stats.longestStreak, format: 'days' },
-    { label: 'Pull Requests', valueA: userA.stats.totalPRs, valueB: userB.stats.totalPRs },
-    { label: 'Issues Created', valueA: userA.stats.totalIssues, valueB: userB.stats.totalIssues },
+    { label: 'Contributions', valueA: userA.stats.totalContributions, valueB: userB.stats.totalContributions, requiresContributions: true },
+    { label: 'Max Streak', valueA: userA.stats.longestStreak, valueB: userB.stats.longestStreak, format: 'days', requiresContributions: true },
+    { label: 'Pull Requests', valueA: userA.stats.totalPRs, valueB: userB.stats.totalPRs, requiresContributions: true },
+    { label: 'Issues Created', valueA: userA.stats.totalIssues, valueB: userB.stats.totalIssues, requiresContributions: true },
   ];
 
   const getMetricProps = useRovingFocus(metrics.length);
@@ -51,15 +54,19 @@ export function StatsComparison({ result }: StatsComparisonProps) {
 
         <div role="group" aria-label="Head-to-head metrics" className="space-y-6">
           {metrics.map((metric, i) => {
-            const total = metric.valueA + metric.valueB;
-            const pctA = total > 0 ? (metric.valueA / total) * 100 : 50;
-            const pctB = total > 0 ? (metric.valueB / total) * 100 : 50;
+            const unavailableA = metric.requiresContributions === true && !availableA;
+            const unavailableB = metric.requiresContributions === true && !availableB;
+            const measured = !unavailableA && !unavailableB;
 
-            const isWinA = metric.valueA > metric.valueB;
-            const isWinB = metric.valueB > metric.valueA;
+            const total = metric.valueA + metric.valueB;
+            const pctA = measured && total > 0 ? (metric.valueA / total) * 100 : 50;
+            const pctB = measured && total > 0 ? (metric.valueB / total) * 100 : 50;
+
+            const isWinA = measured && metric.valueA > metric.valueB;
+            const isWinB = measured && metric.valueB > metric.valueA;
 
             const formatVal = (val: number) => {
-              if (metric.format === 'days') return `${val} days`;
+              if (metric.format === 'days') return val === 1 ? '1 day' : `${val} days`;
               return formatNumber(val);
             };
 
@@ -77,7 +84,7 @@ export function StatsComparison({ result }: StatsComparisonProps) {
                         : 'text-muted-foreground'
                     }`}
                   >
-                    {formatVal(metric.valueA)}
+                    {unavailableA ? 'N/A' : formatVal(metric.valueA)}
                   </span>
 
                   {description ? (
@@ -120,7 +127,7 @@ export function StatsComparison({ result }: StatsComparisonProps) {
                         : 'text-muted-foreground'
                     }`}
                   >
-                    {formatVal(metric.valueB)}
+                    {unavailableB ? 'N/A' : formatVal(metric.valueB)}
                   </span>
                 </div>
 
