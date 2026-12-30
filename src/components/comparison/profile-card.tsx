@@ -41,7 +41,7 @@ export function ProfileCard({ profile, position }: ProfileCardProps) {
         </div>
         <div className="text-center sm:text-left flex-1 min-w-0">
           <h2 className="text-xl font-bold truncate">{user.name || user.login}</h2>
-          <p className="text-sm text-indigo-400 font-semibold mb-2">
+          <p className="text-sm text-indigo-600 dark:text-indigo-400 font-semibold mb-2">
             {profileUrl ? (
             <a href={profileUrl} target="_blank" rel="noopener noreferrer"
                className="inline-flex items-center gap-1 hover:underline">
