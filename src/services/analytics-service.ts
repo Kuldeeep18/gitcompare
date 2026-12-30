@@ -66,7 +66,17 @@ export function createLeaderboardEntry(profile: UserProfile): LeaderboardEntry {
   };
 }
 
-const LEADERBOARD_KEY = 'gitcompare_leaderboard';
+export const LEADERBOARD_KEY = 'gitcompare_leaderboard';
+export const LEADERBOARD_UPDATED_EVENT = 'gitcompare:leaderboard-updated';
+
+function notifyLeaderboardUpdated(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new Event(LEADERBOARD_UPDATED_EVENT));
+  } catch {
+    // Ignore environments without Event constructor.
+  }
+}
 
 function isLeaderboardEntry(value: unknown): value is LeaderboardEntry {
   if (typeof value !== 'object' || value === null) return false;
@@ -97,6 +107,7 @@ function saveLeaderboard(entries: LeaderboardEntry[]): void {
   } catch {
     // Persistence can be unavailable or exceed quota; the caller still gets the new list.
   }
+  notifyLeaderboardUpdated();
 }
 
 export function addToLeaderboard(entry: LeaderboardEntry): LeaderboardEntry[] {
@@ -122,6 +133,7 @@ export function clearLeaderboard(): LeaderboardEntry[] {
     } catch {
       // Storage can be blocked; clearing the current view should still be safe.
     }
+    notifyLeaderboardUpdated();
   }
   return [];
 }
