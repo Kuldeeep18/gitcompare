@@ -62,6 +62,7 @@ describe('GET /api/github/repos health signals', () => {
     stubGitHub({});
     const res = await GET(request('facebook/react'));
     expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('public, s-maxage=300, stale-while-revalidate=60');
     const body = await res.json();
     expect(body.full_name).toBe('facebook/react');
     expect(body.subscribers_count).toBe(7);
@@ -88,6 +89,7 @@ describe('GET /api/github/repos health signals', () => {
     stubGitHub({ release: () => json({ message: 'Not Found' }, 404) });
     const res = await GET(request('octo/no-releases'));
     expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('public, s-maxage=300, stale-while-revalidate=60');
     const body = await res.json();
     expect(body.health.latestRelease).toBeNull();
     expect(body.health.releaseStatus).toBe('none');
@@ -98,6 +100,7 @@ describe('GET /api/github/repos health signals', () => {
     stubGitHub({ release: () => json({}, 500) });
     const res = await GET(request('octo/repo'));
     expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('public, s-maxage=300, stale-while-revalidate=60');
     const body = await res.json();
     expect(body.health.releaseStatus).toBe('unavailable');
   });
@@ -136,6 +139,7 @@ describe('GET /api/github/repos health signals', () => {
     stubGitHub({ contributors: () => new Response(null, { status: 204 }) });
     const res = await GET(request('octo/empty'));
     expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('public, s-maxage=300, stale-while-revalidate=60');
     expect((await res.json()).contributorCount).toBe(0);
   });
 
@@ -143,16 +147,19 @@ describe('GET /api/github/repos health signals', () => {
     stubGitHub({ contributors: () => json({}, 403) });
     const res = await GET(request('octo/repo'));
     expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('public, s-maxage=300, stale-while-revalidate=60');
     expect((await res.json()).contributorCount).toBe(0);
   });
 
   it('returns 429 when the release lookup is rate limited', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     stubGitHub({
-      release: () => json({}, 403, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1798000000' }),
+      release: () => json({}, 403, { 'retry-after': '45' }),
     });
     const res = await GET(request('octo/repo'));
     expect(res.status).toBe(429);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(res.headers.get('Retry-After')).toBe('45');
   });
 
   it('returns 404 when the repository does not exist', async () => {
@@ -160,6 +167,7 @@ describe('GET /api/github/repos health signals', () => {
     stubGitHub({ details: () => json({}, 404) });
     const res = await GET(request('octo/missing'));
     expect(res.status).toBe(404);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
   });
 
   it.each([undefined, '', 'noslash', 'owner/', '/repo', 'a/b/c', 'a b/c', 'a/b c', 'a/b?'])(
@@ -168,6 +176,7 @@ describe('GET /api/github/repos health signals', () => {
       const fetch = stubGitHub({});
       const response = await GET(request(repo));
       expect(response.status).toBe(400);
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
       expect((await response.json()).error).toContain('owner/repo');
       expect(fetch).not.toHaveBeenCalled();
     },
@@ -177,5 +186,19 @@ describe('GET /api/github/repos health signals', () => {
     const fetch = stubGitHub({});
     expect((await GET(request('  org-1/my_repo.js  '))).status).toBe(200);
     expect(String(fetch.mock.calls[0][0])).toContain('/repos/org-1/my_repo.js');
+  });
+
+  it('does not cache upstream 502 or unexpected 500 responses', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    stubGitHub({ details: () => json({}, 503) });
+    const upstream = await GET(request('octo/repo'));
+    expect(upstream.status).toBe(502);
+    expect(upstream.headers.get('Cache-Control')).toBe('no-store');
+
+    stubGitHub({ details: () => { throw new Error('Unexpected failure'); } });
+    const unexpected = await GET(request('octo/repo'));
+    expect(unexpected.status).toBe(500);
+    expect(unexpected.headers.get('Cache-Control')).toBe('no-store');
+    expect(await unexpected.json()).toEqual({ error: 'Unexpected failure' });
   });
 });
