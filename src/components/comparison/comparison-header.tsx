@@ -21,7 +21,7 @@ export function ComparisonHeader({ userA, userB }: ComparisonHeaderProps) {
         </div>
         <div>
           <h2 className="text-xl font-bold">{userA.user.name || userA.user.login}</h2>
-          <p className="text-sm text-indigo-400 font-semibold">@{userA.user.login}</p>
+          <p className="text-sm text-indigo-600 dark:text-indigo-400 font-semibold">@{userA.user.login}</p>
         </div>
       </div>
 
@@ -35,7 +35,7 @@ export function ComparisonHeader({ userA, userB }: ComparisonHeaderProps) {
       <div className="flex items-center gap-4 flex-row-reverse md:flex-row">
         <div className="text-right md:text-left">
           <h2 className="text-xl font-bold">{userB.user.name || userB.user.login}</h2>
-          <p className="text-sm text-purple-400 font-semibold">@{userB.user.login}</p>
+          <p className="text-sm text-purple-600 dark:text-purple-400 font-semibold">@{userB.user.login}</p>
         </div>
         <div className="relative h-16 w-16 rounded-full overflow-hidden border-2 border-purple-500/30">
           <Image
