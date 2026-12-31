@@ -373,6 +373,35 @@ describe('RepoHealthComparison', () => {
     expect(html.match(/scope="row"/g)).toHaveLength(6);
   });
 
+  it('renders the health score breakdown for both repositories', () => {
+    const recent = new Date().toISOString();
+    const html = render({
+      repoA: {
+        name: 'frontend',
+        description: 'UI',
+        homepage: 'https://example.com',
+        pushed_at: recent,
+        stargazers_count: 20000,
+        forks_count: 2000,
+        contributorCount: 80,
+        health: makeHealth({
+          license: { key: 'mit', name: 'MIT License', spdxId: 'MIT' },
+          topics: ['a', 'b', 'c'],
+          latestRelease: { ...release, publishedAt: recent },
+          releaseStatus: 'found',
+        }),
+      },
+      repoB: { name: 'backend' },
+    });
+
+    expect(html).toContain('aria-label="Repository health scores"');
+    for (const label of ['Overall', 'Maintenance', 'Activity', 'Documentation', 'Community']) {
+      expect(html).toContain(`>${label}</dt>`);
+    }
+    expect(html.match(/>100<\/span>/g)).toHaveLength(5);
+    expect(html.match(/>0<\/span>/g)).toHaveLength(5);
+  });
+
   it('renders all six repository health signals', () => {
     const html = render({
       repoA: { name: 'frontend' },

@@ -347,3 +347,27 @@ describe('RepoBreakdownPanels', () => {
     expect(html).not.toContain('No contributor data available.');
   });
 });
+
+describe('RepoSummaryCard activity and homepage', () => {
+  const render = (overrides: Partial<RepoDetails>) =>
+    renderToStaticMarkup(createElement(RepoSummaryCard, { repo: makeRepo(overrides), accent: 'indigo' }));
+
+  it('shows the relative time of the last push', () => {
+    const pushedAt = new Date(Date.now() - 3 * 86_400_000 - 60_000).toISOString();
+    const html = render({ pushed_at: pushedAt });
+    expect(html).toContain('Last push');
+    expect(html).toContain('3d ago');
+  });
+
+  it('links to a safe homepage', () => {
+    const html = render({ homepage: 'https://docs.example.com/start' });
+    expect(html).toContain('href="https://docs.example.com/start"');
+    expect(html).toContain('>docs.example.com</span>');
+  });
+
+  it('hides unsafe homepages and invalid push dates', () => {
+    const html = render({ homepage: 'javascript:alert(1)', pushed_at: 'soon' });
+    expect(html).not.toContain('javascript:');
+    expect(html).not.toContain('Last push');
+  });
+});
