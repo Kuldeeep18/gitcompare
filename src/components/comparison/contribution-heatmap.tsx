@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { contributionNotice } from '@/utils/contribution-availability';
 import { UserProfile } from '@/types/comparison';
 import {
@@ -23,6 +23,7 @@ const cellClass =
 
 const weekdays = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
 
+
 function ProfileHeatmap({
   profile,
   windowWeeks,
@@ -31,6 +32,8 @@ function ProfileHeatmap({
   windowWeeks: HeatmapWindow;
 }) {
   const [selectedDay, setSelectedDay] = useState('');
+  const [focusedDate, setFocusedDate] = useState('');
+  const dayRefs = useRef(new Map<string, HTMLButtonElement>());
 
   const calendar = profile.contributions?.contributionCalendar;
 
@@ -54,6 +57,97 @@ function ProfileHeatmap({
     '#30a14e',
     '#216e39',
   ];
+
+  // Store each available day with its grid coordinates.
+  const dayPositions = weeks.flatMap((week, weekIndex) =>
+    week.contributionDays.map((day) => ({
+      day,
+      weekIndex,
+      weekday: new Date(`${day.date}T00:00:00Z`).getUTCDay(),
+    })),
+  );
+
+  // The first available day is the initial tab stop.
+  const activeDate = dayPositions.some(
+    ({ day }) => day.date === focusedDate,
+  )
+    ? focusedDate
+    : dayPositions[0]?.day.date ?? '';
+
+  function handleKeyDown(
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    currentDate: string,
+    weekIndex: number,
+    weekday: number,
+  ) {
+    let candidates = dayPositions.filter(
+      ({ day }) => day.date !== currentDate,
+    );
+
+    switch (event.key) {
+      case 'ArrowLeft':
+        candidates = candidates.filter(
+          (position) =>
+            position.weekday === weekday &&
+            position.weekIndex < weekIndex,
+        );
+        candidates.sort((a, b) => b.weekIndex - a.weekIndex);
+        break;
+
+      case 'ArrowRight':
+        candidates = candidates.filter(
+          (position) =>
+            position.weekday === weekday &&
+            position.weekIndex > weekIndex,
+        );
+        candidates.sort((a, b) => a.weekIndex - b.weekIndex);
+        break;
+
+      case 'ArrowUp':
+        candidates = candidates.filter(
+          (position) =>
+            position.weekIndex === weekIndex &&
+            position.weekday < weekday,
+        );
+        candidates.sort((a, b) => b.weekday - a.weekday);
+        break;
+
+      case 'ArrowDown':
+        candidates = candidates.filter(
+          (position) =>
+            position.weekIndex === weekIndex &&
+            position.weekday > weekday,
+        );
+        candidates.sort((a, b) => a.weekday - b.weekday);
+        break;
+
+      case 'Home':
+        candidates = candidates.filter(
+          (position) => position.weekday === weekday,
+        );
+        candidates.sort((a, b) => a.weekIndex - b.weekIndex);
+        break;
+
+      case 'End':
+        candidates = candidates.filter(
+          (position) => position.weekday === weekday,
+        );
+        candidates.sort((a, b) => b.weekIndex - a.weekIndex);
+        break;
+
+      default:
+        return;
+    }
+
+    const target = candidates[0];
+
+    if (!target) return;
+
+    event.preventDefault();
+
+    setFocusedDate(target.day.date);
+    dayRefs.current.get(target.day.date)?.focus();
+  }
 
   return (
     <div className="flex flex-col gap-3 text-xs text-muted-foreground">
@@ -117,7 +211,15 @@ function ProfileHeatmap({
                 return (
                   <button
                     key={day.date}
+                    ref={(node) => {
+                      if (node) {
+                        dayRefs.current.set(day.date, node);
+                      } else {
+                        dayRefs.current.delete(day.date);
+                      }
+                    }}
                     type="button"
+                    tabIndex={activeDate === day.date ? 0 : -1}
                     className={`${cellClass} cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground`}
                     style={
                       day.contributionCount
@@ -127,8 +229,19 @@ function ProfileHeatmap({
                     title={description}
                     aria-label={description}
                     onMouseEnter={() => setSelectedDay(description)}
-                    onFocus={() => setSelectedDay(description)}
+                    onFocus={() => {
+                      setFocusedDate(day.date);
+                      setSelectedDay(description);
+                    }}
                     onClick={() => setSelectedDay(description)}
+                    onKeyDown={(event) =>
+                      handleKeyDown(
+                        event,
+                        day.date,
+                        index,
+                        weekday,
+                      )
+                    }
                   />
                 );
               })}
@@ -161,6 +274,7 @@ function ProfileHeatmap({
     </div>
   );
 }
+
 
 export function ContributionHeatmap({
   userA,
