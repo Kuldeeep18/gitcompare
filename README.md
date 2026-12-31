@@ -128,6 +128,27 @@ Follow these simple steps to run GitCompare locally:
    npm test
    ```
 
+### End-to-End (E2E) Tests
+
+Run the Playwright Chromium test suite locally against the production build:
+
+1. **Install dependencies:**
+   ```bash
+   npm ci
+   ```
+2. **Install Chromium:**
+   ```bash
+   npx playwright install chromium
+   ```
+3. **Build the application:**
+   ```bash
+   npm run build
+   ```
+4. **Run the E2E suite:**
+   ```bash
+   npm run test:e2e
+   ```
+
 ---
 
 ## 🏗️ Architecture
