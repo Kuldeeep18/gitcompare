@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getLeaderboard, LEADERBOARD_KEY } from '@/services/analytics-service';
+import { makeProfile } from '@/test/factories';
 import type { LeaderboardEntry } from '@/types/analytics';
 import { useLeaderboard } from './use-leaderboard';
 
@@ -117,5 +118,134 @@ describe('useLeaderboard', () => {
     act(() => { window.dispatchEvent(new StorageEvent('storage', { key: LEADERBOARD_KEY })); });
     expect(result.current.entries).toEqual([zephyr]);
     expect(result.current.selectedUsers).toEqual([]);
+  });
+});
+
+describe('useLeaderboard refresh cancellation', () => {
+  interface PendingRequest {
+    username: string;
+    signal: AbortSignal;
+    respond: () => Promise<void>;
+    fail: () => Promise<void>;
+  }
+
+  let requests: PendingRequest[];
+
+  // Responses are settled by hand and ignore the abort signal, so a late response always arrives.
+  beforeEach(() => {
+    requests = [];
+    vi.stubGlobal('fetch', vi.fn((url: string, init: { signal: AbortSignal }) =>
+      new Promise<Response>((resolve) => {
+        const username = new URL(url, 'http://localhost').searchParams.get('username') ?? '';
+        const settle = (response: Response) => act(async () => {
+          resolve(response);
+          await new Promise((done) => setTimeout(done, 0));
+        });
+        requests.push({
+          username,
+          signal: init.signal,
+          respond: () => settle(Response.json(makeProfile({ user: { login: username } }))),
+          fail: () => settle(Response.json({ error: 'Upstream failed' }, { status: 500 })),
+        });
+      }),
+    ));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const requested = () => requests.map(({ username }) => username);
+
+  it('does not bring back a profile removed while it is refreshing', async () => {
+    seed([alpha, bravo]);
+    const { result } = renderHook(() => useLeaderboard());
+    act(() => { void result.current.refreshEntry('Bravo'); });
+    act(() => { void result.current.refreshEntry('alpha'); });
+    expect(result.current.refreshingUsers).toEqual({ Bravo: true, alpha: true });
+
+    act(() => result.current.remove('bRAVO'));
+    expect(requests[0].signal.aborted).toBe(true);
+    expect(requests[1].signal.aborted).toBe(false);
+    expect(result.current.refreshingUsers).toEqual({ alpha: true });
+
+    await requests[0].respond();
+    expect(usernames(result.current.entries)).toEqual(['alpha']);
+    expect(usernames(getLeaderboard())).toEqual(['alpha']);
+
+    await requests[1].respond();
+    expect(result.current.refreshingUsers).toEqual({});
+    expect(result.current.statusMessage).toContain('Refreshed @alpha');
+  });
+
+  it('clears the refresh error of a removed profile whatever its case', async () => {
+    seed([alpha, bravo]);
+    const { result } = renderHook(() => useLeaderboard());
+    act(() => { void result.current.refreshEntry('Bravo'); });
+    await requests[0].fail();
+    expect(result.current.refreshErrors).toEqual({ Bravo: 'Upstream failed' });
+    act(() => result.current.remove('bravo'));
+    expect(result.current.refreshErrors).toEqual({});
+  });
+
+  it('keeps a new refresh marked as active when an aborted one for the same user settles', async () => {
+    seed([bravo]);
+    const { result } = renderHook(() => useLeaderboard());
+    act(() => { void result.current.refreshEntry('Bravo'); });
+    act(() => result.current.remove('Bravo'));
+    act(() => result.current.add(bravo));
+    act(() => { void result.current.refreshEntry('Bravo'); });
+
+    await requests[0].respond();
+    expect(result.current.refreshingUsers).toEqual({ Bravo: true });
+    await requests[1].respond();
+    expect(result.current.refreshingUsers).toEqual({});
+  });
+
+  it('skips profiles removed during a refresh of the whole list', async () => {
+    seed([alpha, bravo, zephyr]);
+    const { result } = renderHook(() => useLeaderboard());
+    act(() => { void result.current.refreshAll(); });
+    expect(requested()).toEqual(['alpha']);
+
+    act(() => result.current.remove('BRAVO'));
+    act(() => result.current.remove('Alpha'));
+    await requests[0].respond();
+    expect(requested()).toEqual(['alpha', 'zephyr']);
+
+    await requests[1].respond();
+    expect(usernames(getLeaderboard())).toEqual(['zephyr']);
+    expect(result.current.refreshAllActive).toBe(false);
+    expect(result.current.statusMessage).toBe('Refreshed all 1 saved profiles.');
+  });
+
+  it('stops every refresh when the list is cleared', async () => {
+    seed([alpha, bravo]);
+    const { result } = renderHook(() => useLeaderboard());
+    act(() => { void result.current.refreshAll(); });
+    act(() => { void result.current.refreshEntry('Bravo'); });
+    act(() => result.current.clear());
+    expect(requests.every(({ signal }) => signal.aborted)).toBe(true);
+    expect(result.current.refreshAllActive).toBe(false);
+    expect(result.current.refreshingUsers).toEqual({});
+
+    await requests[0].respond();
+    await requests[1].respond();
+    expect(requested()).toEqual(['alpha', 'Bravo']);
+    expect(result.current.entries).toEqual([]);
+    expect(getLeaderboard()).toEqual([]);
+    expect(result.current.statusMessage).toBe('Cleared all saved leaderboard profiles.');
+  });
+
+  it('does not let a cancelled run end a newer refresh of the whole list', async () => {
+    seed([alpha]);
+    const { result } = renderHook(() => useLeaderboard());
+    act(() => { void result.current.refreshAll(); });
+    act(() => result.current.clear());
+    act(() => result.current.add(zephyr));
+    act(() => { void result.current.refreshAll(); });
+
+    await requests[0].respond();
+    expect(result.current.refreshAllActive).toBe(true);
+    await requests[1].respond();
+    expect(result.current.refreshAllActive).toBe(false);
+    expect(usernames(getLeaderboard())).toEqual(['zephyr']);
   });
 });
