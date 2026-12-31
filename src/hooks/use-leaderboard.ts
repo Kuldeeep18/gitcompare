@@ -27,6 +27,12 @@ import {
 export type LeaderboardSortField = keyof LeaderboardEntry;
 export type LeaderboardSortDirection = 'asc' | 'desc';
 
+const isSameUser = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+function omitUser<T>(record: Record<string, T>, username: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([key]) => !isSameUser(key, username)));
+}
+
 export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [sortBy, setSortBy] = useState<LeaderboardSortField>(
@@ -47,7 +53,12 @@ export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
   const [statusMessage, setStatusMessage] = useState('');
 
   const [isLoaded, setIsLoaded] = useState(false);
-  const controllersRef = useRef<Set<AbortController>>(new Set());
+  // Active refresh requests, each with the username it was started for.
+  const controllersRef = useRef<Map<AbortController, string>>(new Map());
+  // Changes whenever a "refresh all" run starts or is cancelled, so an older run knows to stop.
+  const refreshAllRunRef = useRef(0);
+  // Lowercased usernames removed since the current "refresh all" run started.
+  const removedUsersRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const syncFromStorage = () => {
@@ -80,7 +91,8 @@ export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
   useEffect(() => {
     const controllers = controllersRef.current;
     return () => {
-      for (const controller of controllers) {
+      refreshAllRunRef.current += 1;
+      for (const controller of controllers.keys()) {
         controller.abort();
       }
       controllers.clear();
@@ -88,25 +100,37 @@ export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
   }, []);
 
   const add = useCallback((entry: LeaderboardEntry) => {
+    removedUsersRef.current.delete(entry.username.toLowerCase());
     const updated = addToLeaderboard(entry);
     setEntries(updated);
   }, []);
 
   const remove = useCallback((username: string) => {
+    removedUsersRef.current.add(username.toLowerCase());
+    for (const [controller, refreshingUser] of controllersRef.current) {
+      if (isSameUser(refreshingUser, username)) {
+        controller.abort();
+        controllersRef.current.delete(controller);
+      }
+    }
     const updated = removeFromLeaderboard(username);
     setEntries(updated);
     setSelectedUsers((prev) => pruneCompareSelection(prev, updated.map((e) => e.username)));
-    setRefreshErrors((prev) => {
-      const next = { ...prev };
-      delete next[username];
-      return next;
-    });
+    setRefreshingUsers((prev) => omitUser(prev, username));
+    setRefreshErrors((prev) => omitUser(prev, username));
   }, []);
 
   const clear = useCallback(() => {
+    refreshAllRunRef.current += 1;
+    for (const controller of controllersRef.current.keys()) {
+      controller.abort();
+    }
+    controllersRef.current.clear();
     const updated = clearLeaderboard();
     setEntries(updated);
     setSelectedUsers([]);
+    setRefreshAllActive(false);
+    setRefreshingUsers({});
     setRefreshErrors({});
     setStatusMessage('Cleared all saved leaderboard profiles.');
   }, []);
@@ -130,13 +154,9 @@ export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
 
   const refreshEntry = useCallback(async (username: string): Promise<boolean> => {
     const controller = new AbortController();
-    controllersRef.current.add(controller);
+    controllersRef.current.set(controller, username);
     setRefreshingUsers((prev) => ({ ...prev, [username]: true }));
-    setRefreshErrors((prev) => {
-      const next = { ...prev };
-      delete next[username];
-      return next;
-    });
+    setRefreshErrors((prev) => omitUser(prev, username));
 
     try {
       const refreshed = await fetchRefreshedLeaderboardEntry(username, {
@@ -158,34 +178,38 @@ export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
     } finally {
       controllersRef.current.delete(controller);
       if (!controller.signal.aborted) {
-        setRefreshingUsers((prev) => {
-          const next = { ...prev };
-          delete next[username];
-          return next;
-        });
+        setRefreshingUsers((prev) => omitUser(prev, username));
       }
     }
   }, []);
 
   const refreshAll = useCallback(async () => {
     if (refreshAllActive || entries.length === 0) return;
+    const run = ++refreshAllRunRef.current;
+    const removedUsers = removedUsersRef.current;
+    removedUsers.clear();
     setRefreshAllActive(true);
     let succeeded = 0;
     let failed = 0;
     const usernames = entries.map((e) => e.username);
     try {
       for (const username of usernames) {
+        // Profiles removed since the run started are skipped, not fetched and saved again.
+        if (removedUsers.has(username.toLowerCase())) continue;
         const ok = await refreshEntry(username);
+        if (refreshAllRunRef.current !== run) return;
         if (ok) succeeded += 1;
-        else failed += 1;
+        else if (!removedUsers.has(username.toLowerCase())) failed += 1;
       }
+      const attempted = succeeded + failed;
+      if (attempted === 0) return;
       setStatusMessage(
         failed > 0
-          ? `Refreshed ${succeeded} of ${usernames.length} profiles (${failed} failed).`
+          ? `Refreshed ${succeeded} of ${attempted} profiles (${failed} failed).`
           : `Refreshed all ${succeeded} saved profiles.`,
       );
     } finally {
-      setRefreshAllActive(false);
+      if (refreshAllRunRef.current === run) setRefreshAllActive(false);
     }
   }, [entries, refreshAllActive, refreshEntry]);
 

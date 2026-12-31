@@ -9,11 +9,14 @@ import {
   Tag,
   Tags,
 } from 'lucide-react';
+import { useState } from 'react';
 import {
+  calculateRepoHealthScore,
   formatLicenseLabel,
   formatReleaseLabel,
   type RepoHealth,
 } from '@/lib/repo-health';
+import type { RepoHealthScore } from '@/types/analytics';
 import { formatDate, getRelativeTime } from '@/utils/format';
 
 export interface RepoHealthCarrier {
@@ -25,6 +28,12 @@ export interface RepoHealthCarrier {
   fork?: boolean;
   default_branch?: string;
   full_name?: string;
+  description?: string | null;
+  homepage?: string | null;
+  pushed_at?: string | null;
+  stargazers_count?: number;
+  forks_count?: number;
+  contributorCount?: number;
 }
 
 /**
@@ -246,6 +255,67 @@ const ROWS: HealthRow[] = [
   },
 ];
 
+const SCORE_ROWS: { key: keyof RepoHealthScore; label: string }[] = [
+  { key: 'overall', label: 'Overall' },
+  { key: 'maintenance', label: 'Maintenance' },
+  { key: 'activity', label: 'Activity' },
+  { key: 'documentation', label: 'Documentation' },
+  { key: 'community', label: 'Community' },
+];
+
+function scoreRepo(repo: RepoHealthCarrier, health: RepoHealth, now: number): RepoHealthScore {
+  return calculateRepoHealthScore(
+    {
+      health,
+      description: repo.description,
+      homepage: repo.homepage,
+      pushedAt: repo.pushed_at,
+      stars: repo.stargazers_count,
+      forks: repo.forks_count,
+      contributors: repo.contributorCount,
+    },
+    now
+  );
+}
+
+function ScoreBar({ value, side }: { value: number; side: 'left' | 'right' }) {
+  const left = side === 'left';
+  return (
+    <dd className={`flex items-center gap-2 ${left ? 'order-1' : 'order-3 flex-row-reverse'}`}>
+      <span className={`w-8 shrink-0 font-semibold tabular-nums ${left ? 'text-left' : 'text-right'}`}>
+        {value}
+      </span>
+      <span
+        aria-hidden="true"
+        className={`flex h-2 flex-1 overflow-hidden rounded-full bg-muted/60 dark:bg-white/5 ${left ? 'justify-end' : ''}`}
+      >
+        <span className={left ? 'bg-indigo-500' : 'bg-purple-500'} style={{ width: `${value}%` }} />
+      </span>
+    </dd>
+  );
+}
+
+function ScoreBreakdown({ a, b }: { a: RepoHealthScore; b: RepoHealthScore }) {
+  return (
+    <div className="mb-6">
+      <p className="mb-3 text-xs text-muted-foreground">
+        Health scores out of 100, estimated from public repository metadata.
+      </p>
+      <dl className="space-y-2 text-sm" aria-label="Repository health scores">
+        {SCORE_ROWS.map(({ key, label }) => (
+          <div key={key} className="grid grid-cols-[1fr_7rem_1fr] items-center gap-3">
+            <dt className={`order-2 text-center ${key === 'overall' ? 'font-bold' : 'text-muted-foreground'}`}>
+              {label}
+            </dt>
+            <ScoreBar value={a[key]} side="left" />
+            <ScoreBar value={b[key]} side="right" />
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 /** Side-by-side health comparison of two repositories. */
 export function RepoHealthComparison({
   repoA,
@@ -256,6 +326,7 @@ export function RepoHealthComparison({
 }) {
   const healthA = resolveRepoHealth(repoA);
   const healthB = resolveRepoHealth(repoB);
+  const [now] = useState(() => Date.now());
 
   return (
     <section
@@ -265,6 +336,7 @@ export function RepoHealthComparison({
       <h3 id="repo-health-heading" className="text-lg font-bold mb-6">
         Repository Health Comparison
       </h3>
+      <ScoreBreakdown a={scoreRepo(repoA, healthA, now)} b={scoreRepo(repoB, healthB, now)} />
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>

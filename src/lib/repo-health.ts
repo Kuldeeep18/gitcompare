@@ -7,6 +7,9 @@
  * safe to import from both the API route and client components.
  */
 
+import { safeExternalUrl } from '@/lib/repo-analytics';
+import type { RepoHealthScore } from '@/types/analytics';
+
 export interface RepoLicenseInfo {
   /** GitHub license key, e.g. "mit". */
   key: string;
@@ -160,4 +163,76 @@ export function formatReleaseLabel(health: Pick<RepoHealth, 'latestRelease' | 'r
       : health.latestRelease.tag;
   }
   return health.releaseStatus === 'unavailable' ? 'Unavailable' : 'No releases';
+}
+
+/** Repository fields used for scoring, on top of the grouped health signals. */
+export interface RepoHealthScoreInput {
+  health: RepoHealth;
+  description?: string | null;
+  homepage?: string | null;
+  pushedAt?: string | null;
+  stars?: number | null;
+  forks?: number | null;
+  contributors?: number | null;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function clampScore(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round(Math.min(100, Math.max(0, value)));
+}
+
+/** 100 up to `freshDays`, falling linearly to 0 at `staleDays`. Missing or invalid dates score 0. */
+function recencyScore(date: string | null | undefined, now: number, freshDays: number, staleDays: number): number {
+  const parsed = cleanDate(date);
+  if (!parsed) return 0;
+  const ageDays = (now - Date.parse(parsed)) / DAY_MS;
+  return clampScore(100 * (1 - (ageDays - freshDays) / (staleDays - freshDays)));
+}
+
+/** Log-scaled share of `count`, reaching 1 at `target`. */
+function logShare(count: number | null | undefined, target: number): number {
+  if (typeof count !== 'number' || !Number.isFinite(count) || count <= 0) return 0;
+  return Math.min(1, Math.log10(1 + count) / Math.log10(1 + target));
+}
+
+/**
+ * Score a repository from 0 to 100 in four areas. `now` is passed in so the
+ * result is deterministic.
+ *
+ * - documentation: description 40, license 25, homepage 20, topics 15 (full at 3).
+ * - activity: 100 for a push in the last 30 days, 0 after a year.
+ * - maintenance: 0 when archived. Otherwise half push recency (full within 90 days,
+ *   0 after two years) and half release recency (full within 180 days, 0 after two
+ *   years). If the release lookup failed, push recency carries the whole score.
+ * - community: log-scaled stars 40 (full at 10,000), forks 20 (1,000), contributors 40 (50).
+ * - overall: maintenance 30%, activity 30%, documentation 20%, community 20%.
+ */
+export function calculateRepoHealthScore(input: RepoHealthScoreInput, now: number): RepoHealthScore {
+  const { health } = input;
+
+  const documentation = clampScore(
+    (cleanString(input.description) ? 40 : 0) +
+      (health.license ? 25 : 0) +
+      (safeExternalUrl(input.homepage) ? 20 : 0) +
+      (Math.min(health.topics.length, 3) / 3) * 15
+  );
+
+  const activity = recencyScore(input.pushedAt, now, 30, 365);
+
+  const upkeep = recencyScore(input.pushedAt, now, 90, 730);
+  const release = recencyScore(health.latestRelease?.publishedAt, now, 180, 730);
+  let maintenance = (upkeep + release) / 2;
+  if (health.archived) maintenance = 0;
+  else if (health.releaseStatus === 'unavailable') maintenance = upkeep;
+  maintenance = clampScore(maintenance);
+
+  const community = clampScore(
+    logShare(input.stars, 10000) * 40 + logShare(input.forks, 1000) * 20 + logShare(input.contributors, 50) * 40
+  );
+
+  const overall = clampScore(maintenance * 0.3 + activity * 0.3 + documentation * 0.2 + community * 0.2);
+
+  return { overall, documentation, maintenance, community, activity };
 }
