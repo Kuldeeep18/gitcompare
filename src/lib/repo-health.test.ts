@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildRepoHealth,
+  calculateRepoHealthScore,
   formatLicenseLabel,
   formatReleaseLabel,
   normalizeLicense,
   normalizeRelease,
   normalizeTopics,
+  type RepoHealth,
+  type RepoHealthScoreInput,
 } from './repo-health';
 import { getRepoLatestRelease } from './github-api';
 
@@ -260,5 +263,92 @@ describe('getRepoLatestRelease', () => {
       release: null,
       status: 'unavailable',
     });
+  });
+});
+
+describe('calculateRepoHealthScore', () => {
+  const NOW = Date.parse('2026-06-01T00:00:00Z');
+  const daysAgo = (days: number) => new Date(NOW - days * 86_400_000).toISOString();
+
+  const healthy = buildRepoHealth(
+    { license: { key: 'mit', name: 'MIT License', spdx_id: 'MIT' }, topics: ['a', 'b', 'c'] },
+    { tag_name: 'v1.0.0', published_at: daysAgo(10) }
+  );
+  const empty = buildRepoHealth({}, null);
+  const full: RepoHealthScoreInput = {
+    health: healthy,
+    description: 'A useful library',
+    homepage: 'https://example.com',
+    pushedAt: daysAgo(5),
+    stars: 10_000,
+    forks: 1_000,
+    contributors: 50,
+  };
+  const score = (overrides: Partial<RepoHealthScoreInput> = {}, health: Partial<RepoHealth> = {}) =>
+    calculateRepoHealthScore({ ...full, ...overrides, health: { ...healthy, ...health } }, NOW);
+
+  it('gives full marks to a healthy repository', () => {
+    expect(score()).toEqual({ overall: 100, documentation: 100, maintenance: 100, community: 100, activity: 100 });
+  });
+
+  it('gives zero when every signal is missing', () => {
+    expect(calculateRepoHealthScore({ health: empty }, NOW)).toEqual({
+      overall: 0,
+      documentation: 0,
+      maintenance: 0,
+      community: 0,
+      activity: 0,
+    });
+  });
+
+  it('is deterministic for the same inputs', () => {
+    const input = { pushedAt: daysAgo(200), stars: 321 };
+    expect(score(input)).toEqual(score(input));
+  });
+
+  it('weights each documentation signal', () => {
+    const docs = (input: Partial<RepoHealthScoreInput>) =>
+      calculateRepoHealthScore({ health: empty, ...input }, NOW).documentation;
+    expect(docs({ description: 'Docs' })).toBe(40);
+    expect(docs({ description: '   ' })).toBe(0);
+    expect(docs({ health: { ...empty, license: healthy.license } })).toBe(25);
+    expect(docs({ homepage: 'https://example.com' })).toBe(20);
+    expect(docs({ homepage: 'javascript:alert(1)' })).toBe(0);
+    expect(docs({ health: { ...empty, topics: ['a'] } })).toBe(5);
+    expect(docs({ health: { ...empty, topics: ['a', 'b', 'c', 'd'] } })).toBe(15);
+  });
+
+  it('decays activity with time since the last push', () => {
+    expect(score({ pushedAt: daysAgo(30) }).activity).toBe(100);
+    expect(score({ pushedAt: daysAgo(197.5) }).activity).toBe(50);
+    expect(score({ pushedAt: daysAgo(365) }).activity).toBe(0);
+    expect(score({ pushedAt: daysAgo(-3) }).activity).toBe(100);
+    expect(score({ pushedAt: 'not a date' }).activity).toBe(0);
+    expect(score({ pushedAt: null }).activity).toBe(0);
+  });
+
+  it('scores maintenance from archive status, pushes and releases', () => {
+    expect(score({}, { archived: true }).maintenance).toBe(0);
+    expect(score({}, { latestRelease: null, releaseStatus: 'none' }).maintenance).toBe(50);
+    expect(score({}, { latestRelease: null, releaseStatus: 'unavailable' }).maintenance).toBe(100);
+    expect(score({ pushedAt: daysAgo(800) }).maintenance).toBe(50);
+    const oldRelease = { ...healthy.latestRelease!, publishedAt: daysAgo(800) };
+    expect(score({}, { latestRelease: oldRelease }).maintenance).toBe(50);
+  });
+
+  it('scales community on a log curve and ignores invalid counts', () => {
+    const community = (input: Partial<RepoHealthScoreInput>) =>
+      calculateRepoHealthScore({ health: empty, ...input }, NOW).community;
+    expect(community({ stars: 10_000 })).toBe(40);
+    expect(community({ forks: 1_000 })).toBe(20);
+    expect(community({ contributors: 50 })).toBe(40);
+    expect(community({ stars: 99 })).toBe(20);
+    expect(community({ stars: 5_000_000 })).toBe(40);
+    expect(community({ stars: -5, forks: Number.NaN, contributors: null })).toBe(0);
+  });
+
+  it('combines the areas into a weighted overall score', () => {
+    expect(score({}, { archived: true }).overall).toBe(70);
+    expect(score({ stars: 0, forks: 0, contributors: 0 }).overall).toBe(80);
   });
 });
