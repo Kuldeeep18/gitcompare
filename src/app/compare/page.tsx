@@ -50,7 +50,13 @@ function CompareContent() {
 
 const COMPARE_LAUNCHER_ID = 'compare-another-pair-panel';
 
-export function CompareView({ result, loading, error, compare }: ReturnType<typeof useComparison>) {
+export function CompareView({
+  result,
+  loading,
+  error,
+  compare,
+  reset,
+}: ReturnType<typeof useComparison>) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const user1 = searchParams.get('user1')?.trim() ?? '';
@@ -65,8 +71,15 @@ export function CompareView({ result, loading, error, compare }: ReturnType<type
   useEffect(() => {
     if (user1 && user2) {
       compare(user1, user2);
+      return;
     }
-  }, [user1, user2, compare]);
+    // Leaving both users behind — /compare with no query, or with one — used to
+    // keep the previous comparison, its in-flight request and the open launcher
+    // visible, so the pair that is gone stayed on screen.
+    reset();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear URL-driven state when parameters are removed
+    setLauncherPairKey(null);
+  }, [user1, user2, compare, reset]);
 
   useEffect(() => {
     if (statusMessage !== '') {
