@@ -13,6 +13,7 @@ import { getInsightWinnerBadge } from '@/utils/repository-highlights';
 import { LanguageChart } from '@/components/comparison/language-chart';
 import { ContributionHeatmap } from '@/components/comparison/contribution-heatmap';
 import { RadarChart } from '@/components/comparison/radar-chart';
+import { YearlyTimelineChart } from '@/components/comparison/yearly-timeline-chart';
 import { ComparisonStatus } from '@/components/comparison/comparison-status';
 import { ComparisonHeader } from '@/components/comparison/comparison-header';
 import { ComparisonSkeleton } from '@/components/shared/loading-skeleton';
@@ -419,6 +420,8 @@ export function CompareView({
         <RadarChart userA={result.userA} userB={result.userB} />
 
         <LanguageChart userA={result.userA} userB={result.userB} />
+
+        <YearlyTimelineChart profiles={[result.userA, result.userB]} />
 
         <ContributionHeatmap userA={result.userA} userB={result.userB} />
       </div>
