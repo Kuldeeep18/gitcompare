@@ -12,6 +12,7 @@ import { safeExternalUrl } from '@/lib/repo-analytics';
 import { createLeaderboardEntry, getAnalytics } from '@/services/analytics-service';
 import { UserProfile } from '@/types/comparison';
 import { RepositoryHighlights } from '@/components/comparison/repository-highlights';
+import { YearlyTimelineChart } from '@/components/comparison/yearly-timeline-chart';
 import { contributionNotice } from '@/utils/contribution-availability';
 
 function AnalyticsContent() {
@@ -212,6 +213,8 @@ function AnalyticsContent() {
           </div>
 
           <RepositoryHighlights profile={profile} />
+
+          <YearlyTimelineChart profiles={[profile]} />
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Scorecard breakdown */}
