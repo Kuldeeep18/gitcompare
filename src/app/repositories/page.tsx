@@ -1,12 +1,13 @@
 'use client';
 
+import { formatNumber } from "@/utils/format";
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
-import { Check, GitCompare, Link2, Search, X } from 'lucide-react';
-import { ErrorState } from '@/components/shared/error-state';
+import { ArrowLeftRight, Check, Download, GitCompare, Link2, Search, X } from 'lucide-react';
 import { ChartSkeleton } from '@/components/shared/loading-skeleton';
-import { replaceRequestController } from '@/lib/request-controller';
+import { ErrorState } from '@/components/shared/error-state';
+import { ComparisonStatus } from '@/components/comparison/comparison-status';
 import {
   RepoHealthComparison,
   RepoHealthSkeleton,
@@ -17,6 +18,15 @@ import {
   RepoSummaryCard,
   type RepoDetails,
 } from '@/components/comparison/repo-summary-card';
+import { RepoComparisonHistory } from '@/components/comparison/repo-comparison-history';
+import { saveRepoHistory } from '@/lib/repo-comparison-history';
+import { downloadTextFile } from '@/utils/leaderboard-export';
+import { copyTextToClipboard, legacyCopyText } from '@/utils/clipboard';
+import {
+  formatRepoComparisonJSON,
+  formatRepoComparisonMarkdown,
+  repoComparisonExportFilename,
+} from '@/utils/repo-comparison-export';
 
 function RepositoriesCompareContent() {
   const router = useRouter();
@@ -26,45 +36,49 @@ function RepositoriesCompareContent() {
 
   const [repoAQuery, setRepoAQuery] = useState(initialRepo1);
   const [repoBQuery, setRepoBQuery] = useState(initialRepo2);
+  const [lastQueries, setLastQueries] = useState<{ repoA: string; repoB: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [fetchError, setFetchError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const [exportStatus, setExportStatus] = useState('');
   const [result, setResult] = useState<{ repoA: RepoDetails; repoB: RepoDetails } | null>(null);
 
   const repoARef = useRef<HTMLInputElement>(null);
   const repoBRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const lastQueryRef = useRef<{ rA: string; rB: string } | null>(null);
   const hydratedKeyRef = useRef<string | null>(null);
+  const copiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
+  const copyAttemptRef = useRef(0);
 
   const runCompare = useCallback(
     async (rawA: string, rawB: string, syncUrl: boolean) => {
-      // Abort any in-flight search first so a stale response cannot land after this one,
-      // including when the new input is invalid.
-      const controller = replaceRequestController(abortRef.current);
-      abortRef.current = controller;
-
-      setError(null);
-      setFetchError(null);
-      setResult(null);
+      setValidationError(null);
+      setCopyError(null);
+      setExportStatus('');
 
       const rA = rawA.trim();
       const rB = rawB.trim();
 
       if (!rA || !rB || !rA.includes('/') || !rB.includes('/')) {
-        setLoading(false);
-        setError('Please provide both repository links in owner/name format (e.g. facebook/react)');
+        setValidationError('Please provide both repository links in owner/name format (e.g. facebook/react)');
         return;
       }
 
       if (rA.toLowerCase() === rB.toLowerCase()) {
-        setLoading(false);
-        setError('Please specify two different repositories to compare');
+        setValidationError('Please specify two different repositories to compare');
         return;
       }
 
-      lastQueryRef.current = { rA, rB };
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      setLastQueries({ repoA: rA, repoB: rB });
+      setError(null);
+      setResult(null);
 
       if (syncUrl) {
         const params = new URLSearchParams({ repo1: rA, repo2: rB });
@@ -95,14 +109,18 @@ function RepositoriesCompareContent() {
 
         if (!controller.signal.aborted) {
           setResult({ repoA, repoB });
+          saveRepoHistory(repoA.full_name, repoB.full_name);
         }
       } catch (err) {
-        if (controller.signal.aborted) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
           return;
         }
-        setFetchError(err instanceof Error ? err.message : 'An error occurred during repo comparison');
+        if (!controller.signal.aborted) {
+          setError(err instanceof Error ? err.message : 'An error occurred during repo comparison');
+        }
       } finally {
         if (abortRef.current === controller) {
+          abortRef.current = null;
           setLoading(false);
         }
       }
@@ -112,6 +130,24 @@ function RepositoriesCompareContent() {
 
   useEffect(() => {
     const pairKey = `${initialRepo1.trim().toLowerCase()}|${initialRepo2.trim().toLowerCase()}`;
+    if (!initialRepo1.trim() && !initialRepo2.trim()) {
+      abortRef.current?.abort();
+      abortRef.current = null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear URL-driven state when parameters are removed
+      setRepoAQuery('');
+      setRepoBQuery('');
+      setResult(null);
+      setError(null);
+      setValidationError(null);
+      setLastQueries(null);
+      setCopied(false);
+      setCopyError(null);
+      setExportStatus('');
+      hydratedKeyRef.current = null;
+      setLoading(false);
+      return;
+    }
+
     if (!initialRepo1.trim() || !initialRepo2.trim() || hydratedKeyRef.current === pairKey) {
       return;
     }
@@ -121,7 +157,25 @@ function RepositoriesCompareContent() {
     void runCompare(initialRepo1, initialRepo2, false);
   }, [initialRepo1, initialRepo2, runCompare]);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => () => {
+    abortRef.current?.abort();
+    // A replayed effect must restart the comparison cancelled by cleanup.
+    hydratedKeyRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+
+    return () => {
+      isMountedRef.current = false;
+
+      if (copiedTimeoutRef.current !== null) {
+        clearTimeout(copiedTimeoutRef.current);
+        copiedTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
 
   const handleRepoAClear = () => {
     setRepoAQuery('');
@@ -135,24 +189,113 @@ function RepositoriesCompareContent() {
 
   const handleCompare = (e: React.FormEvent) => {
     e.preventDefault();
+    if (abortRef.current && !abortRef.current.signal.aborted) return;
+
     hydratedKeyRef.current = `${repoAQuery.trim().toLowerCase()}|${repoBQuery.trim().toLowerCase()}`;
     void runCompare(repoAQuery, repoBQuery, true);
   };
 
+  const handleSwap = () => {
+    setRepoAQuery(repoBQuery);
+    setRepoBQuery(repoAQuery);
+    setValidationError(null);
+    setExportStatus('');
+
+    // A request in flight would fill the old sides, so start it again the other way round.
+    if (loading && lastQueries) {
+      hydratedKeyRef.current = `${lastQueries.repoB.toLowerCase()}|${lastQueries.repoA.toLowerCase()}`;
+      void runCompare(lastQueries.repoB, lastQueries.repoA, true);
+      return;
+    }
+
+    if (lastQueries) {
+      setLastQueries({ repoA: lastQueries.repoB, repoB: lastQueries.repoA });
+    }
+    if (result) {
+      const swapped = { repoA: result.repoB, repoB: result.repoA };
+      const params = new URLSearchParams({ repo1: swapped.repoA.full_name, repo2: swapped.repoB.full_name });
+      hydratedKeyRef.current = `${swapped.repoA.full_name.toLowerCase()}|${swapped.repoB.full_name.toLowerCase()}`;
+      setResult(swapped);
+      router.replace(`/repositories?${params.toString()}`, { scroll: false });
+    }
+  };
+
+  const handleSelectHistory = (repoA: string, repoB: string) => {
+    setRepoAQuery(repoA);
+    setRepoBQuery(repoB);
+    hydratedKeyRef.current = `${repoA.toLowerCase()}|${repoB.toLowerCase()}`;
+    void runCompare(repoA, repoB, true);
+  };
+
+  const handleExport = (format: 'md' | 'json') => {
+    if (!result) return;
+    const label = format === 'md' ? 'Markdown' : 'JSON';
+    try {
+      const toText = format === 'md' ? formatRepoComparisonMarkdown : formatRepoComparisonJSON;
+      const mimeType = format === 'md' ? 'text/markdown;charset=utf-8' : 'application/json;charset=utf-8';
+      const filename = repoComparisonExportFilename(result.repoA.full_name, result.repoB.full_name, format);
+      downloadTextFile(filename, toText(result.repoA, result.repoB), mimeType);
+      setExportStatus(`${label} report downloaded.`);
+    } catch (err) {
+      console.error(`Failed to export ${label}:`, err);
+      setExportStatus(`Failed to export ${label}. Please try again.`);
+    }
+  };
+
   const handleCopyShareLink = async () => {
     if (!result || typeof window === 'undefined') return;
+
+    const copyAttempt = ++copyAttemptRef.current;
+
+    if (copiedTimeoutRef.current !== null) {
+      clearTimeout(copiedTimeoutRef.current);
+      copiedTimeoutRef.current = null;
+    }
+
+    setCopied(false);
+    setCopyError(null);
+
     const params = new URLSearchParams({
       repo1: result.repoA.full_name,
       repo2: result.repoB.full_name,
     });
+
     const shareUrl = `${window.location.origin}/repositories?${params.toString()}`;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setError('Unable to copy link automatically. Please copy the URL from your address bar.');
-    }
+
+    await copyTextToClipboard(
+      shareUrl,
+      { clipboard: navigator.clipboard, legacyCopy: legacyCopyText },
+      {
+        onSuccess: () => {
+          if (!isMountedRef.current) return;
+          if (copyAttempt !== copyAttemptRef.current) return;
+
+          if (copiedTimeoutRef.current !== null) {
+            clearTimeout(copiedTimeoutRef.current);
+            copiedTimeoutRef.current = null;
+          }
+
+          setCopyError(null);
+          setCopied(true);
+
+          copiedTimeoutRef.current = setTimeout(() => {
+            if (!isMountedRef.current) return;
+
+            setCopied(false);
+            copiedTimeoutRef.current = null;
+          }, 2000);
+        },
+        onFailure: () => {
+          if (!isMountedRef.current) return;
+          if (copyAttempt !== copyAttemptRef.current) return;
+
+          setCopied(false);
+          setCopyError(
+            'Unable to copy link automatically. Please copy the URL from your address bar.',
+          );
+        },
+      },
+    );
   };
 
   const chartData = result
@@ -182,7 +325,6 @@ function RepositoriesCompareContent() {
         </p>
       </div>
 
-      {/* Input form */}
       <div className="max-w-2xl mx-auto mb-12">
         <form onSubmit={handleCompare} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -191,7 +333,7 @@ function RepositoriesCompareContent() {
               <label htmlFor="repository-a-search" className="sr-only">Repository A</label>
               <input
                 id="repository-a-search"
-                ref = {repoARef}
+                ref={repoARef}
                 type="text"
                 value={repoAQuery}
                 onChange={(e) => setRepoAQuery(e.target.value)}
@@ -214,7 +356,7 @@ function RepositoriesCompareContent() {
               <label htmlFor="repository-b-search" className="sr-only">Repository B</label>
               <input
                 id="repository-b-search"
-                ref = {repoBRef}
+                ref={repoBRef}
                 type="text"
                 value={repoBQuery}
                 onChange={(e) => setRepoBQuery(e.target.value)}
@@ -233,7 +375,18 @@ function RepositoriesCompareContent() {
               )}
             </div>
           </div>
-          {error && <p className="text-sm text-red-600 dark:text-red-400 text-center">{error}</p>}
+          <button
+            type="button"
+            onClick={handleSwap}
+            disabled={!repoAQuery && !repoBQuery}
+            className="mx-auto flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-3.5 py-2 text-xs font-semibold hover:bg-muted dark:hover:bg-white/10 transition-colors disabled:opacity-50"
+          >
+            <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+            Swap A ↔ B
+          </button>
+          {validationError && (
+            <p className="text-sm text-red-600 dark:text-red-400 text-center">{validationError}</p>
+          )}
           <button
             type="submit"
             disabled={loading}
@@ -243,37 +396,68 @@ function RepositoriesCompareContent() {
             {loading ? 'Analyzing...' : 'Compare Repositories'}
           </button>
         </form>
+        <RepoComparisonHistory onSelect={handleSelectHistory} />
       </div>
 
-      {fetchError && (
-        <ErrorState
-          message={fetchError}
-          onRetry={() => {
-            const last = lastQueryRef.current;
-            if (last) void runCompare(last.rA, last.rB, false);
-          }}
-        />
-      )}
+      <ComparisonStatus
+        loading={loading}
+        error={error}
+        names={result && [result.repoA.full_name, result.repoB.full_name]}
+      />
 
       {loading && (
-        <div className="space-y-8" role="status" aria-live="polite" aria-label="Loading repository comparison">
+        <div className="space-y-8">
           <RepoSummarySkeleton />
           <RepoHealthSkeleton />
           <ChartSkeleton />
         </div>
       )}
 
+      {!loading && error && (
+        <ErrorState
+          message={error}
+          onRetry={() =>
+            void runCompare(
+              lastQueries?.repoA ?? repoAQuery,
+              lastQueries?.repoB ?? repoBQuery,
+              false,
+            )
+          }
+        />
+      )}
+
       {result && (
         <div className="space-y-8 animate-fade-in">
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => void handleCopyShareLink()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted dark:hover:bg-white/10 transition-colors"
-            >
-              {copied ? <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> : <Link2 className="h-3.5 w-3.5" />}
-              {copied ? 'Link copied' : 'Copy share link'}
-            </button>
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
+              {(['md', 'json'] as const).map((format) => (
+                <button
+                  key={format}
+                  type="button"
+                  onClick={() => handleExport(format)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted dark:hover:bg-white/10 transition-colors"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  Export {format === 'md' ? 'Markdown' : 'JSON'}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => void handleCopyShareLink()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted dark:hover:bg-white/10 transition-colors"
+              >
+                {copied ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                ) : (
+                  <Link2 className="h-3.5 w-3.5" />
+                )}
+                {copied ? 'Link copied' : 'Copy share link'}
+              </button>
+            </div>
+            <p aria-live="polite" className="text-xs text-muted-foreground">{exportStatus}</p>
+            {copyError && (
+              <p className="text-xs text-red-600 dark:text-red-400">{copyError}</p>
+            )}
           </div>
 
           {/* Side-by-side summaries */}
@@ -296,7 +480,7 @@ function RepositoriesCompareContent() {
                 <BarChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="name" tick={{ fill: 'var(--muted-foreground)' }} />
-                  <YAxis tick={{ fill: 'var(--muted-foreground)' }} />
+                  <YAxis tick={{ fill: 'var(--muted-foreground)' }} tickFormatter={(v) => formatNumber(Number(v))} />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: 'var(--popover)',
@@ -304,10 +488,15 @@ function RepositoriesCompareContent() {
                       color: 'var(--popover-foreground)',
                       borderRadius: '8px',
                     }}
+                    formatter={(value) =>
+                      typeof value === 'number'
+                        ? formatNumber(value)
+                        : value
+                    }
                   />
                   <Legend />
-                  <Bar dataKey="A" name={result.repoA.name} fill="#6366f1" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="B" name={result.repoB.name} fill="#a855f7" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="A" name={result.repoA.full_name} fill="#6366f1" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="B" name={result.repoB.full_name} fill="#a855f7" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

@@ -3,6 +3,7 @@
 import { ResponsiveContainer, RadarChart as RechartsRadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Legend, Tooltip } from 'recharts';
 import { UserProfile } from '@/types/comparison';
 import { calculateDeveloperScore } from '@/utils/calculations';
+import { contributionNotice } from '@/utils/contribution-availability';
 
 interface RadarChartProps {
   userA: UserProfile;
@@ -12,6 +13,8 @@ interface RadarChartProps {
 export function RadarChart({ userA, userB }: RadarChartProps) {
   const scoreA = calculateDeveloperScore(userA);
   const scoreB = calculateDeveloperScore(userB);
+  const noticeA = contributionNotice(userA);
+  const noticeB = contributionNotice(userB);
 
   const data = [
     { subject: 'Code Output', A: scoreA.breakdown.code, B: scoreB.breakdown.code, fullMark: 100 },
@@ -24,11 +27,24 @@ export function RadarChart({ userA, userB }: RadarChartProps) {
 
   return (
     <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6 flex flex-col items-center">
-      <h3 className="text-xl font-bold mb-6">Developer Capabilities Shape</h3>
+      <h3 className="text-xl font-bold mb-4">Developer Capabilities Shape</h3>
+      <div className="mb-4 flex flex-wrap items-center justify-center gap-4 text-sm">
+        <p>
+          @{userA.user.login}: <span className="font-bold">{scoreA.overall}/100</span>
+        </p>
+        <p>
+          @{userB.user.login}: <span className="font-bold">{scoreB.overall}/100</span>
+        </p>
+      </div>
+      {(noticeA || noticeB) && (
+        <p className="mb-4 max-w-xl text-center text-xs text-amber-600 dark:text-amber-300">
+          Contribution stats are incomplete for {noticeA && noticeB ? 'both developers' : noticeA ? `@${userA.user.login}` : `@${userB.user.login}`}. Overall scores may understate activity.
+        </p>
+      )}
       <div className="h-80 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <RechartsRadarChart cx="50%" cy="50%" outerRadius="70%" data={data}>
-            <PolarGrid stroke="rgba(255,255,255,0.05)" />
+            <PolarGrid stroke="var(--border)" />
             <PolarAngleAxis dataKey="subject" tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
             <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fill: 'var(--muted-foreground)' }} />
             <Radar
@@ -47,9 +63,10 @@ export function RadarChart({ userA, userB }: RadarChartProps) {
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: 'var(--background)',
-                borderColor: 'rgba(255,255,255,0.1)',
+                backgroundColor: 'var(--popover)',
+                borderColor: 'var(--border)',
                 borderRadius: '8px',
+                color: 'var(--popover-foreground)',
               }}
             />
             <Legend verticalAlign="bottom" height={36} iconType="circle" />

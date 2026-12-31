@@ -14,6 +14,51 @@
 /** How long to wait for api.github.com before giving up, in milliseconds. */
 export const GITHUB_REQUEST_TIMEOUT_MS = 10_000;
 
+/** Structured error raised by GitHub REST/GraphQL clients for accurate HTTP mapping. */
+export class GitHubApiError extends Error {
+  readonly status: number;
+  readonly retryAfter?: number;
+
+  constructor(message: string, status: number, retryAfter?: number) {
+    super(message);
+    this.name = 'GitHubApiError';
+    this.status = status;
+    if (retryAfter !== undefined) {
+      this.retryAfter = retryAfter;
+    }
+  }
+}
+
+export interface GitHubErrorResponse {
+  status: number;
+  message: string;
+  headers?: Record<string, string>;
+}
+
+/**
+ * Maps any GitHub client or unexpected error to an HTTP response status,
+ * message, and optional headers (e.g. `Retry-After` on rate limits).
+ */
+export function mapGitHubErrorToResponse(
+  error: unknown,
+  fallbackMessage: string
+): GitHubErrorResponse {
+  const message = error instanceof Error ? error.message : fallbackMessage;
+
+  if (error instanceof GitHubApiError) {
+    return error.status === 429 && error.retryAfter !== undefined
+      ? { status: 429, message, headers: { 'Retry-After': String(error.retryAfter) } }
+      : { status: error.status, message };
+  }
+
+  if (message.includes('Not found')) return { status: 404, message };
+  if (message.includes('Rate limited')) return { status: 429, message };
+  if (message.includes('timed out')) return { status: 504, message };
+  if (/(?:GitHub|GraphQL) API error: 5\d\d\b/.test(message)) return { status: 502, message };
+
+  return { status: 500, message };
+}
+
 type GitHubFetchInit = RequestInit & {
   next?: { revalidate?: number };
 };
@@ -82,8 +127,13 @@ export function getRateLimitError(
   if (!isRateLimited) return null;
 
   const resetDate = rateLimitResetDate(headers, now);
-  return new Error(
-    `Rate limited. Resets at ${resetDate ? resetDate.toISOString() : 'unknown'}`
+  const retryAfter = resetDate
+    ? Math.max(1, Math.ceil((resetDate.getTime() - now) / 1000))
+    : undefined;
+  return new GitHubApiError(
+    `Rate limited. Resets at ${resetDate ? resetDate.toISOString() : 'unknown'}`,
+    429,
+    retryAfter
   );
 }
 
@@ -109,8 +159,9 @@ export async function fetchGitHubWithTimeout(
     });
   } catch (error) {
     if (timeoutSignal.aborted) {
-      throw new Error(
-        `GitHub API request timed out after ${timeoutMs / 1000}s`
+      throw new GitHubApiError(
+        `GitHub API request timed out after ${timeoutMs / 1000}s`,
+        504
       );
     }
     throw error;

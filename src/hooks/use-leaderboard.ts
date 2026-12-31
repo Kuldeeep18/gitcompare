@@ -7,9 +7,19 @@ import {
   addToLeaderboard,
   removeFromLeaderboard,
   clearLeaderboard,
+  LEADERBOARD_KEY,
+  LEADERBOARD_UPDATED_EVENT,
 } from '@/services/analytics-service';
 import {
+  DEFAULT_LEADERBOARD_DIR,
+  DEFAULT_LEADERBOARD_PAGE,
+  DEFAULT_LEADERBOARD_PAGE_SIZE,
+  DEFAULT_LEADERBOARD_SORT,
+  computeLeaderboardRanks,
   fetchRefreshedLeaderboardEntry,
+  type LeaderboardPageSize,
+  type LeaderboardQueryState,
+  paginateLeaderboardEntries,
   pruneCompareSelection,
   toggleCompareSelection,
 } from '@/lib/leaderboard-actions';
@@ -17,23 +27,54 @@ import {
 export type LeaderboardSortField = keyof LeaderboardEntry;
 export type LeaderboardSortDirection = 'asc' | 'desc';
 
-export function useLeaderboard() {
+export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
-  const [sortBy, setSortBy] = useState<LeaderboardSortField>('score');
-  const [sortDirection, setSortDirection] = useState<LeaderboardSortDirection>('desc');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<LeaderboardSortField>(
+    initialQuery?.sort ?? DEFAULT_LEADERBOARD_SORT,
+  );
+  const [sortDirection, setSortDirection] = useState<LeaderboardSortDirection>(
+    initialQuery?.dir ?? DEFAULT_LEADERBOARD_DIR,
+  );
+  const [searchQuery, setSearchQuery] = useState(initialQuery?.q ?? '');
+  const [page, setPage] = useState<number>(initialQuery?.page ?? DEFAULT_LEADERBOARD_PAGE);
+  const [pageSize, setPageSize] = useState<LeaderboardPageSize>(
+    initialQuery?.pageSize ?? DEFAULT_LEADERBOARD_PAGE_SIZE,
+  );
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
   const [refreshingUsers, setRefreshingUsers] = useState<Record<string, boolean>>({});
   const [refreshErrors, setRefreshErrors] = useState<Record<string, string>>({});
   const [refreshAllActive, setRefreshAllActive] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
 
+  const [isLoaded, setIsLoaded] = useState(false);
   const controllersRef = useRef<Set<AbortController>>(new Set());
 
   useEffect(() => {
+    const syncFromStorage = () => {
+      const latest = getLeaderboard();
+      setEntries(latest);
+      setSelectedUsers((prev) =>
+        pruneCompareSelection(prev, latest.map((e) => e.username)),
+      );
+    };
+
     // Load after mount so the first client render matches the server HTML.
+    syncFromStorage();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is unavailable during SSR
-    setEntries(getLeaderboard());
+    setIsLoaded(true);
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === LEADERBOARD_KEY) {
+        syncFromStorage();
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener(LEADERBOARD_UPDATED_EVENT, syncFromStorage);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(LEADERBOARD_UPDATED_EVENT, syncFromStorage);
+    };
   }, []);
 
   useEffect(() => {
@@ -166,13 +207,26 @@ export function useLeaderboard() {
     return sortDirection === 'asc' ? comparison : -comparison;
   });
 
-  const filtered = searchQuery
-    ? sorted.filter((e) => e.username.toLowerCase().includes(searchQuery.toLowerCase()))
+  const ranks = computeLeaderboardRanks(entries, sortBy);
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filtered = normalizedQuery
+    ? sorted.filter((e) => e.username.toLowerCase().includes(normalizedQuery))
     : sorted;
+
+  const pagination = paginateLeaderboardEntries(filtered, page, pageSize);
 
   return {
     entries: filtered,
+    paginatedEntries: pagination.items,
+    pagination,
+    page: pagination.page,
+    setPage,
+    pageSize,
+    setPageSize,
     savedEntries: sorted,
+    isLoaded,
+    ranks,
     add,
     remove,
     clear,

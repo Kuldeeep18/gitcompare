@@ -1,7 +1,8 @@
 import { UserProfile, UserStats } from '@/types/comparison';
 import { DeveloperScore, AchievementBadge } from '@/types/analytics';
 import { GitHubRepo, LanguageBreakdown, ContributionsCollection } from '@/types/github';
-import { BADGE_DEFINITIONS, LANGUAGE_COLORS, SCORE_WEIGHTS } from './constants';
+import { BADGE_DEFINITIONS, SCORE_WEIGHTS } from './constants';
+import { getLanguageColor } from './language-colors';
 import { getRepoScanInfo } from './repository-highlights';
 
 export function calculateUserStats(
@@ -57,7 +58,7 @@ export function calculateLanguageBreakdown(repos: GitHubRepo[]): LanguageBreakdo
       bytes: count,
       count,
       percentage: Math.round((count / total) * 1000) / 10,
-      color: LANGUAGE_COLORS[name] || LANGUAGE_COLORS.default,
+      color: getLanguageColor(name),
     }))
     .sort((a, b) => b.percentage - a.percentage)
     .slice(0, 10);

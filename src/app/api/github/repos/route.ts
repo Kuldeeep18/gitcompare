@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { githubCacheHeaders } from '@/lib/github-cache-headers';
 import { getRepoDetails, getRepoLanguages, getRepoContributors, getRepoContributorCount, getRepoLatestRelease } from '@/lib/github-api';
 import { buildRepoHealth } from '@/lib/repo-health';
+import { mapGitHubErrorToResponse } from '@/lib/github-request';
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -9,7 +11,7 @@ export async function GET(request: NextRequest) {
   if (!repo || !repo.includes('/')) {
     return NextResponse.json(
       { error: 'Repository parameter is required in owner/repo format' },
-      { status: 400 }
+      { status: 400, headers: githubCacheHeaders(400) }
     );
   }
 
@@ -34,11 +36,10 @@ export async function GET(request: NextRequest) {
       // Health signals are also exposed as a grouped object; the spread of
       // `details` above keeps the raw GitHub fields for existing consumers.
       health,
-    });
+    }, { headers: githubCacheHeaders(200) });
   } catch (error) {
     console.error('Repo fetch error:', error);
-    const message = error instanceof Error ? error.message : 'Failed to fetch repository';
-    const status = message.includes('Not found') ? 404 : message.includes('Rate limited') ? 429 : 500;
-    return NextResponse.json({ error: message }, { status });
+    const { status, message, headers } = mapGitHubErrorToResponse(error, 'Failed to fetch repository');
+    return NextResponse.json({ error: message }, { status, headers: { ...headers, ...githubCacheHeaders(status) } });
   }
 }

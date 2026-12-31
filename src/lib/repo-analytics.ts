@@ -1,4 +1,4 @@
-import { LANGUAGE_COLORS } from '@/utils/constants';
+import { FALLBACK_LANGUAGE_COLOR, getLanguageColor } from '@/utils/language-colors';
 
 export interface LanguageShare {
   name: string;
@@ -26,7 +26,7 @@ export function formatRepoSize(sizeKb: number): string {
 
 /**
  * Converts a GitHub language-bytes map into sorted percentage shares using
- * `LANGUAGE_COLORS`. Entries beyond `limit` are aggregated into "Other".
+ * `getLanguageColor`. Entries beyond `limit` are aggregated into "Other".
  */
 export function computeLanguageBreakdown(
   breakdown: Record<string, number> | null | undefined,
@@ -57,7 +57,7 @@ export function computeLanguageBreakdown(
     name,
     bytes,
     percentage: Number(((bytes / totalBytes) * 100).toFixed(1)),
-    color: LANGUAGE_COLORS[name] || LANGUAGE_COLORS.default,
+    color: getLanguageColor(name),
   }));
 
   if (remainderBytes > 0) {
@@ -65,7 +65,7 @@ export function computeLanguageBreakdown(
       name: 'Other',
       bytes: remainderBytes,
       percentage: Number(((remainderBytes / totalBytes) * 100).toFixed(1)),
-      color: LANGUAGE_COLORS.default,
+      color: FALLBACK_LANGUAGE_COLOR,
     });
   }
 

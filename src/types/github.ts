@@ -60,6 +60,7 @@ export interface ContributionWeek {
 }
 
 export interface ContributionCalendar {
+  colors?: string[];
   totalContributions: number;
   weeks: ContributionWeek[];
 }

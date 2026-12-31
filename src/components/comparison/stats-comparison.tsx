@@ -1,4 +1,5 @@
 import * as Tooltip from '@radix-ui/react-tooltip';
+import { useRovingFocus } from '@/hooks/use-roving-focus';
 import { ComparisonResult, MetricComparison } from '@/types/comparison';
 import { formatNumber } from '@/utils/format';
 
@@ -28,16 +29,20 @@ const metricDescriptions: Record<string, string> = {
 export function StatsComparison({ result }: StatsComparisonProps) {
   const { userA, userB } = result;
 
-  const metrics: MetricComparison[] = [
+  const availableA = userA.contributionsAvailable ?? (userA.contributions !== null);
+  const availableB = userB.contributionsAvailable ?? (userB.contributions !== null);
+  const metrics: (MetricComparison & { requiresContributions?: boolean })[] = [
     { label: 'Followers', valueA: userA.user.followers, valueB: userB.user.followers },
     { label: 'Public Repositories', valueA: userA.user.public_repos, valueB: userB.user.public_repos },
     { label: 'Total Stars', valueA: userA.stats.totalStars, valueB: userB.stats.totalStars },
     { label: 'Total Forks', valueA: userA.stats.totalForks, valueB: userB.stats.totalForks },
-    { label: 'Contributions', valueA: userA.stats.totalContributions, valueB: userB.stats.totalContributions },
-    { label: 'Max Streak', valueA: userA.stats.longestStreak, valueB: userB.stats.longestStreak, format: 'days' },
-    { label: 'Pull Requests', valueA: userA.stats.totalPRs, valueB: userB.stats.totalPRs },
-    { label: 'Issues Created', valueA: userA.stats.totalIssues, valueB: userB.stats.totalIssues },
+    { label: 'Contributions', requiresContributions: true, valueA: userA.stats.totalContributions, valueB: userB.stats.totalContributions },
+    { label: 'Max Streak', requiresContributions: true, valueA: userA.stats.longestStreak, valueB: userB.stats.longestStreak, format: 'days' },
+    { label: 'Pull Requests', requiresContributions: true, valueA: userA.stats.totalPRs, valueB: userB.stats.totalPRs },
+    { label: 'Issues Created', requiresContributions: true, valueA: userA.stats.totalIssues, valueB: userB.stats.totalIssues },
   ];
+
+  const getMetricProps = useRovingFocus(metrics.length);
 
   return (
     <Tooltip.Provider delayDuration={300}>
@@ -46,33 +51,40 @@ export function StatsComparison({ result }: StatsComparisonProps) {
           Head-to-Head Comparison
         </h3>
 
-        <div className="space-y-6">
+        <div role="group" aria-label="Head-to-head metrics" className="space-y-6">
           {metrics.map((metric, i) => {
-            const total = metric.valueA + metric.valueB;
+            const showA = !metric.requiresContributions || availableA;
+            const showB = !metric.requiresContributions || availableB;
+            const comparable = showA && showB;
+            const total = comparable ? metric.valueA + metric.valueB : 0;
             const pctA = total > 0 ? (metric.valueA / total) * 100 : 50;
             const pctB = total > 0 ? (metric.valueB / total) * 100 : 50;
 
-            const isWinA = metric.valueA > metric.valueB;
-            const isWinB = metric.valueB > metric.valueA;
+            const isWinA = comparable && metric.valueA > metric.valueB;
+            const isWinB = comparable && metric.valueB > metric.valueA;
 
             const formatVal = (val: number) => {
-              if (metric.format === 'days') return `${val} days`;
+              if (metric.format === 'days') return val === 1 ? '1 day' : `${val} days`;
               return formatNumber(val);
             };
 
+            const displayA = showA ? formatVal(metric.valueA) : 'N/A';
+            const displayB = showB ? formatVal(metric.valueB) : 'N/A';
             const description = metricDescriptions[metric.label];
 
             return (
               <div key={i} className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
                   <span
+                    role="img"
+                    aria-label={`${userA.user.login} ${metric.label}: ${displayA}`}
                     className={`font-semibold ${
                       isWinA
                         ? 'text-indigo-400 font-bold'
                         : 'text-muted-foreground'
                     }`}
                   >
-                    {formatVal(metric.valueA)}
+                    {displayA}
                   </span>
 
                   {description ? (
@@ -81,7 +93,8 @@ export function StatsComparison({ result }: StatsComparisonProps) {
                         <button
                           type="button"
                           className="font-medium text-center text-xs uppercase tracking-wider text-muted-foreground underline decoration-dotted underline-offset-4 cursor-help focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 rounded-sm"
-                          aria-label={`${metric.label}: ${description}`}
+                          aria-label={`${metric.label}: ${userA.user.login} ${displayA}, ${userB.user.login} ${displayB}. ${description}`}
+                          {...getMetricProps(i)}
                         >
                           {metric.label}
                         </button>
@@ -92,10 +105,10 @@ export function StatsComparison({ result }: StatsComparisonProps) {
                           side="top"
                           align="center"
                           sideOffset={6}
-                          className="z-50 max-w-xs rounded-lg border border-border dark:border-white/10 bg-slate-900 px-3 py-2 text-xs leading-relaxed text-white shadow-xl"
+                          className="z-50 max-w-xs rounded-lg border border-border dark:border-white/10 bg-popover px-3 py-2 text-xs leading-relaxed text-popover-foreground shadow-xl"
                         >
                           {description}
-                          <Tooltip.Arrow className="fill-slate-900" />
+                          <Tooltip.Arrow className="fill-popover" />
                         </Tooltip.Content>
                       </Tooltip.Portal>
                     </Tooltip.Root>
@@ -106,13 +119,15 @@ export function StatsComparison({ result }: StatsComparisonProps) {
                   )}
 
                   <span
+                    role="img"
+                    aria-label={`${userB.user.login} ${metric.label}: ${displayB}`}
                     className={`font-semibold ${
                       isWinB
                         ? 'text-purple-400 font-bold'
                         : 'text-muted-foreground'
                     }`}
                   >
-                    {formatVal(metric.valueB)}
+                    {displayB}
                   </span>
                 </div>
 

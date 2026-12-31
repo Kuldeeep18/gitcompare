@@ -43,6 +43,12 @@ describe('formatDate', () => {
     expect(formatDate('2024-01-15T12:00:00Z')).toMatch(/Jan 1[45], 2024/);
     expect(formatDate('2026-12-19T12:00:00Z')).toMatch(/Dec 19, 2026/);
   });
+
+  it('returns a safe fallback for invalid dates', () => {
+    for (const input of ['', '   ', 'not-a-date', '2026-13-45', 'NaN', '999999999999999999999']) {
+      expect(formatDate(input)).toBe('Unknown');
+    }
+  });
 });
 
 describe('account age (fixed clock)', () => {
@@ -66,6 +72,13 @@ describe('account age (fixed clock)', () => {
   it('shows only months for accounts under a year old', () => {
     expect(formatAccountAge('2026-06-19T12:00:00')).toBe('6m');
   });
+
+  it('uses safe fallbacks for invalid created_at values', () => {
+    for (const input of ['', '   ', 'not-a-date', '2026-13-45']) {
+      expect(getAccountAge(input)).toEqual({ years: 0, months: 0, days: 0 });
+      expect(formatAccountAge(input)).toBe('Unknown');
+    }
+  });
 });
 
 describe('getDaysBetween', () => {
@@ -78,6 +91,12 @@ describe('getDaysBetween', () => {
     expect(getDaysBetween('2026-05-05', '2026-05-05')).toBe(0);
     expect(getDaysBetween('2024-02-28', '2024-03-01')).toBe(2); // 2024 is a leap year
     expect(getDaysBetween('2025-02-28', '2025-03-01')).toBe(1);
+  });
+
+  it('returns 0 when either date is invalid', () => {
+    expect(getDaysBetween('', '2026-01-11')).toBe(0);
+    expect(getDaysBetween('2026-01-01', 'invalid')).toBe(0);
+    expect(getDaysBetween('NaN', '2026-13-45')).toBe(0);
   });
 });
 
@@ -107,5 +126,11 @@ describe('getRelativeTime (fixed clock)', () => {
     expect(getRelativeTime(ago(365 * DAY))).toBe('12mo ago');
     expect(getRelativeTime(ago(400 * DAY))).toBe('1y ago');
     expect(getRelativeTime(ago(800 * DAY))).toBe('2y ago');
+  });
+
+  it('returns a safe fallback for invalid timestamps', () => {
+    for (const input of ['', '   ', 'not-a-date', '2026-13-45', 'NaN']) {
+      expect(getRelativeTime(input)).toBe('Unknown');
+    }
   });
 });

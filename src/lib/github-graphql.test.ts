@@ -44,8 +44,47 @@ describe('calculateContributionStreak', () => {
     expect(calculateContributionStreak(calendarFromCounts([0, 0, 0]))).toBe(0);
   });
 
-  it('ignores trailing zeros so an empty today does not wipe the current streak', () => {
+  it('counts consecutive active days ending today', () => {
+    expect(calculateContributionStreak(calendarFromCounts([1, 1, 1]))).toBe(3);
+  });
+
+  it('ignores a single trailing zero so an empty today does not wipe the current streak', () => {
     expect(calculateContributionStreak(calendarFromCounts([1, 1, 1, 0]))).toBe(3);
+  });
+
+  it('returns 0 after two or more consecutive trailing zero days', () => {
+    expect(calculateContributionStreak(calendarFromCounts([1, 1, 1, 0, 0]))).toBe(0);
+    expect(calculateContributionStreak(calendarFromCounts([1, 1, 1, 0, 0, 0, 0]))).toBe(0);
+  });
+
+  it('handles out-of-order calendar days chronologically', () => {
+    const calendar = calendarFromCounts([1, 1, 1, 0, 0]);
+    const reversedWeeks = calendar.contributionCalendar.weeks.map((week) => ({
+      contributionDays: week.contributionDays.slice().reverse(),
+    })).reverse();
+    expect(
+      calculateContributionStreak({
+        ...calendar,
+        contributionCalendar: {
+          ...calendar.contributionCalendar,
+          weeks: reversedWeeks,
+        },
+      })
+    ).toBe(0);
+
+    const activeCalendar = calendarFromCounts([0, 1, 1, 1, 0]);
+    const shuffledWeeks = activeCalendar.contributionCalendar.weeks.map((week) => ({
+      contributionDays: week.contributionDays.slice().reverse(),
+    }));
+    expect(
+      calculateContributionStreak({
+        ...activeCalendar,
+        contributionCalendar: {
+          ...activeCalendar.contributionCalendar,
+          weeks: shuffledWeeks,
+        },
+      })
+    ).toBe(3);
   });
 });
 
@@ -154,5 +193,16 @@ describe('getUserContributions (#77)', () => {
       })
     );
     await expect(getUserContributions('ghost')).rejects.toThrow('Not found: GitHub user "ghost"');
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: { user: null },
+          errors: [{ type: 'NOT_FOUND', message: 'Could not resolve to a User' }],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    );
+    await expect(getUserContributions('ghost')).rejects.toThrow('Not found: Could not resolve to a User');
   });
 });
