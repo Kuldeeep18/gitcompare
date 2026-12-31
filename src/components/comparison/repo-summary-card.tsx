@@ -2,10 +2,12 @@
 
 import {
   AlertCircle,
+  Clock,
   ExternalLink,
   Eye,
   FileCode,
   GitFork,
+  Globe,
   HardDrive,
   Star,
   Users,
@@ -19,7 +21,7 @@ import {
   formatRepoSize,
   safeExternalUrl,
 } from '@/lib/repo-analytics';
-import { formatNumber } from '@/utils/format';
+import { formatDate, formatNumber, getRelativeTime } from '@/utils/format';
 
 export interface RepoContributor {
   login: string;
@@ -48,6 +50,8 @@ export interface RepoDetails {
   archived?: boolean;
   fork?: boolean;
   default_branch?: string;
+  pushed_at?: string | null;
+  homepage?: string | null;
   health?: RepoHealth | null;
 }
 
@@ -72,6 +76,8 @@ export function RepoSummaryCard({ repo, accent }: RepoSummaryCardProps) {
       : 'text-purple-700 dark:text-purple-300';
   const accentIcon = accent === 'indigo' ? 'text-indigo-500 dark:text-indigo-400' : 'text-purple-500 dark:text-purple-400';
   const repoHref = safeExternalUrl(repo.html_url);
+  const homepageHref = safeExternalUrl(repo.homepage);
+  const pushedAt = repo.pushed_at && !Number.isNaN(Date.parse(repo.pushed_at)) ? repo.pushed_at : null;
   const watchers = repo.subscribers_count ?? repo.watchers_count;
   const language = repo.language || 'None';
   const metrics: RepoMetric[] = [
@@ -123,6 +129,30 @@ export function RepoSummaryCard({ repo, accent }: RepoSummaryCardProps) {
         <p className="text-sm text-muted-foreground line-clamp-3 mb-4 leading-relaxed">
           {repo.description}
         </p>
+      )}
+
+      {(pushedAt || homepageHref) && (
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          {pushedAt && (
+            <span className="inline-flex items-center gap-1.5" title={formatDate(pushedAt)}>
+              <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                Last push <time dateTime={pushedAt}>{getRelativeTime(pushedAt)}</time>
+              </span>
+            </span>
+          )}
+          {homepageHref && (
+            <a
+              href={homepageHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`inline-flex min-w-0 items-center gap-1.5 hover:underline ${accentText}`}
+            >
+              <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{new URL(homepageHref).host}</span>
+            </a>
+          )}
+        </div>
       )}
 
       <div

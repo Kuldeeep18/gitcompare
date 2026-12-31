@@ -136,6 +136,9 @@ function RepositoriesCompareContent() {
     setValidationError(null);
     setError(null);
     setResult(null);
+    setCopied(false);
+    setCopyError(null);
+    setExportStatus('');
   }, []);
 
   useEffect(() => {
@@ -149,23 +152,6 @@ function RepositoriesCompareContent() {
       return;
     }
     const pairKey = `${initialRepo1.trim().toLowerCase()}|${initialRepo2.trim().toLowerCase()}`;
-    if (!initialRepo1.trim() && !initialRepo2.trim()) {
-      abortRef.current?.abort();
-      abortRef.current = null;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear URL-driven state when parameters are removed
-      setRepoAQuery('');
-      setRepoBQuery('');
-      setResult(null);
-      setError(null);
-      setValidationError(null);
-      setLastQueries(null);
-      setCopied(false);
-      setCopyError(null);
-      setExportStatus('');
-      hydratedKeyRef.current = null;
-      setLoading(false);
-      return;
-    }
 
     if (!initialRepo1.trim() || !initialRepo2.trim() || hydratedKeyRef.current === pairKey) {
       return;
