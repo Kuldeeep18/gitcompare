@@ -79,6 +79,11 @@ describe('github-api REST client (#77)', () => {
     expect(fetchMock.mock.calls[2][0]).toBe('https://api.github.com/repos/my%20org/my%2Frepo/contributors?per_page=30');
   });
 
+  it('returns an empty array when getRepoContributors receives HTTP 204 No Content', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await expect(getRepoContributors('org', 'empty-repo')).resolves.toEqual([]);
+  });
+
   it('paginates getUserRepos and stops on a partial page', async () => {
     const page1 = Array.from({ length: 100 }, (_, i) => makeRepo({ id: i + 1 }));
     const page2 = [makeRepo({ id: 101 }), makeRepo({ id: 102 })];
