@@ -14,15 +14,8 @@ import type {
   LanguageBreakdown,
 } from '@/types/github';
 
-export function createAvatarDataUri(label: string, backgroundHex: string): string {
-  const safeLabel = label.slice(0, 2).toUpperCase();
-  const svg = [
-    '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">',
-    `<rect width="96" height="96" rx="48" fill="${backgroundHex}"/>`,
-    `<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="34" font-weight="700">${safeLabel}</text>`,
-    '</svg>',
-  ].join('');
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+export function createAvatarUrl(id: number): string {
+  return `https://avatars.githubusercontent.com/u/${id}?v=4`;
 }
 
 function createContributionWeeks(seed: number): ContributionWeek[] {
@@ -73,8 +66,6 @@ export function createUserProfile(options: CreateUserProfileOptions): UserProfil
   const {
     login,
     name,
-    avatarLabel,
-    avatarColor,
     seed,
     followers,
     following,
@@ -89,7 +80,7 @@ export function createUserProfile(options: CreateUserProfileOptions): UserProfil
     languages,
   } = options;
 
-  const avatarUrl = createAvatarDataUri(avatarLabel, avatarColor);
+  const avatarUrl = createAvatarUrl(10_000 + seed);
 
   const user: GitHubUser = {
     login,
@@ -337,13 +328,13 @@ export function createRepoDetails(options: CreateRepoDetailsOptions): RepoDetail
     topContributors: [
       {
         login: `${options.owner}-lead`,
-        avatar_url: createAvatarDataUri(options.owner, options.avatarColor),
+        avatar_url: createAvatarUrl(30_001),
         contributions: 142,
         html_url: `https://github.com/${options.owner}-lead`,
       },
       {
         login: `${options.name}-dev`,
-        avatar_url: createAvatarDataUri(options.name, '#0ea5e9'),
+        avatar_url: createAvatarUrl(30_002),
         contributions: 68,
         html_url: `https://github.com/${options.name}-dev`,
       },

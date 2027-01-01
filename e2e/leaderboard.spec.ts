@@ -1,13 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import type { LeaderboardEntry } from '@/types/analytics';
-import { createAvatarDataUri } from './fixtures/github';
+import { createAvatarUrl } from './fixtures/github';
 import { test, expect } from './fixtures/test';
 
 const SEEDED_ENTRIES: LeaderboardEntry[] = [
   {
     username: 'octo-beta',
-    avatarUrl: createAvatarDataUri('BB', '#9333ea'),
+    avatarUrl: createAvatarUrl(10002),
     score: 88,
     stars: 910,
     followers: 880,
@@ -17,7 +17,7 @@ const SEEDED_ENTRIES: LeaderboardEntry[] = [
   },
   {
     username: 'octo-alpha',
-    avatarUrl: createAvatarDataUri('AA', '#4f46e5'),
+    avatarUrl: createAvatarUrl(10001),
     score: 76,
     stars: 520,
     followers: 640,
@@ -27,7 +27,7 @@ const SEEDED_ENTRIES: LeaderboardEntry[] = [
   },
   {
     username: 'octo-gamma',
-    avatarUrl: createAvatarDataUri('CG', '#059669'),
+    avatarUrl: createAvatarUrl(10003),
     score: 61,
     stars: 310,
     followers: 410,
@@ -46,6 +46,28 @@ async function seedLeaderboard(page: Page, entries: LeaderboardEntry[] = SEEDED_
 }
 
 test.describe('leaderboard page', () => {
+  test('renders an accessible initials fallback for an unsafe seeded avatar', async ({
+    page,
+  }) => {
+    await seedLeaderboard(page, [
+      {
+        username: 'unsafe-avatar',
+        avatarUrl: 'https://evil.example/avatar.png',
+        score: 50,
+        stars: 100,
+        followers: 25,
+        repos: 5,
+        contributions: 200,
+        addedAt: '2026-12-04T00:00:00.000Z',
+      },
+    ]);
+
+    const row = page.getByRole('row', { name: /@unsafe-avatar/ });
+    await expect(row).toBeVisible();
+    await expect(row.getByRole('img', { name: 'unsafe-avatar' })).toBeVisible();
+    await expect(row.locator('img')).toHaveCount(0);
+  });
+
   test('renders empty state and disables collection actions when no entries are saved', async ({
     page,
   }) => {

@@ -213,7 +213,9 @@ test.describe('comparison page', () => {
       repos: 28,
       contributions: 890,
     });
-    expect(alphaEntry?.avatarUrl).toMatch(/^data:image\/svg\+xml/);
+    expect(alphaEntry?.avatarUrl).toMatch(
+      /^https:\/\/avatars\.githubusercontent\.com\/u\/10001\?v=4$/,
+    );
     expect(typeof alphaEntry?.score).toBe('number');
     expect(Number.isNaN(Date.parse(alphaEntry?.addedAt ?? ''))).toBe(false);
 
@@ -224,7 +226,9 @@ test.describe('comparison page', () => {
       repos: 36,
       contributions: 1240,
     });
-    expect(betaEntry?.avatarUrl).toMatch(/^data:image\/svg\+xml/);
+    expect(betaEntry?.avatarUrl).toMatch(
+      /^https:\/\/avatars\.githubusercontent\.com\/u\/10002\?v=4$/,
+    );
     expect(typeof betaEntry?.score).toBe('number');
     expect(Number.isNaN(Date.parse(betaEntry?.addedAt ?? ''))).toBe(false);
   });
