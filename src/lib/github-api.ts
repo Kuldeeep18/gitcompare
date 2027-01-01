@@ -97,8 +97,10 @@ export async function getRepoLanguages(owner: string, repo: string): Promise<Rep
   return fetchGitHub<RepoLanguages>(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/languages`);
 }
 
-export async function getRepoContributors(owner: string, repo: string): Promise<{ login: string; contributions: number; avatar_url: string }[]> {
-  return fetchGitHub(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contributors?per_page=30`);
+export async function getRepoContributors(owner: string, repo: string): Promise<{ login: string; contributions: number; avatar_url: string; html_url?: string }[]> {
+  const res = await requestGitHub(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contributors?per_page=30`);
+  if (res.status === 204) return []; // empty repository
+  return res.json();
 }
 
 export function parseLastPageFromLinkHeader(header: string | null): number | null {
