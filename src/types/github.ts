@@ -1,5 +1,6 @@
 export interface GitHubUser {
   login: string;
+  type?: 'User' | 'Organization';
   id: number;
   avatar_url: string;
   html_url: string;

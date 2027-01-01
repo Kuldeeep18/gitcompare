@@ -14,4 +14,21 @@ describe('contribution availability notice', () => {
   it('handles legacy cached profiles', () => {
     expect(contributionNotice({ contributions: null })).toContain('unavailable');
   });
+  it('explains why organization contribution calendars are unavailable', () => {
+  expect(
+    contributionNotice({
+      contributions: null,
+      contributionsAvailable: false,
+      contributionUnavailableReason: 'organization',
+    })
+  ).toContain('GitHub Organizations');
+
+  expect(
+    contributionNotice({
+      contributions: null,
+      contributionsAvailable: false,
+      contributionUnavailableReason: 'organization',
+    })
+  ).not.toContain('try again later');
+});
 });

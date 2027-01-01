@@ -19,7 +19,46 @@ describe('fetchUserProfile & compareUsers', () => {
     } else {
       process.env.GITHUB_TOKEN = originalToken;
     }
+
   });
+
+  it('caches GitHub Organization profiles without treating GraphQL NOT_FOUND as a transient failure', async () => {
+  process.env.GITHUB_TOKEN = 'test-token';
+
+  vi.spyOn(profileCache, 'getCachedProfile').mockResolvedValue(null);
+
+  const setCacheSpy = vi
+    .spyOn(profileCache, 'setCachedProfile')
+    .mockResolvedValue();
+
+  vi.spyOn(githubApi, 'getUser').mockResolvedValue(
+    makeUser({
+      login: 'vercel',
+      type: 'Organization',
+    })
+  );
+
+  vi.spyOn(githubApi, 'getUserRepos').mockResolvedValue([
+    makeRepo(),
+  ]);
+
+  vi.spyOn(githubGraphql, 'getUserContributions').mockRejectedValue(
+    new Error('Not found: GitHub user "vercel"')
+  );
+
+  const profile = await fetchUserProfile('vercel');
+
+  expect(profile.user.type).toBe('Organization');
+  expect(profile.contributions).toBeNull();
+  expect(profile.contributionsAvailable).toBe(false);
+  expect(profile.contributionUnavailableReason).toBe('organization');
+
+  expect(setCacheSpy).toHaveBeenCalledTimes(1);
+
+  const cachedProfile = setCacheSpy.mock.calls[0][1] as typeof profile;
+
+  expect(cachedProfile.contributionUnavailableReason).toBe('organization');
+});
 
   it('starts GraphQL contributions in parallel with REST calls when GITHUB_TOKEN is configured', async () => {
     process.env.GITHUB_TOKEN = 'test-token';

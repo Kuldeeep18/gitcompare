@@ -5,8 +5,7 @@ export interface UserProfile {
   repos: GitHubRepo[];
   contributions: ContributionsCollection | null;
   contributionsAvailable?: boolean;
-  contributionUnavailableReason?: 'missing-token' | 'fetch-failed';
-  languages: LanguageBreakdown[];
+  contributionUnavailableReason?: 'missing-token' | 'fetch-failed' | 'organization';  languages: LanguageBreakdown[];
   stats: UserStats;
 }
 

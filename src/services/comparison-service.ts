@@ -41,8 +41,21 @@ async function loadUserProfile(username: string, cacheKey: string): Promise<User
   const hasToken = Boolean(process.env.GITHUB_TOKEN?.trim());
   const cachedProfile = await getCachedProfile<UserProfile>(cacheKey);
   if (cachedProfile) {
-    return ensureLongestStreak({ ...cachedProfile, contributionsAvailable: cachedProfile.contributions != null, contributionUnavailableReason: cachedProfile.contributions != null ? undefined : hasToken ? 'fetch-failed' : 'missing-token' });
-  }
+  const contributionUnavailableReason =
+    cachedProfile.contributions != null
+      ? undefined
+      : cachedProfile.contributionUnavailableReason === 'organization'
+        ? 'organization'
+        : hasToken
+          ? 'fetch-failed'
+          : 'missing-token';
+
+  return ensureLongestStreak({
+    ...cachedProfile,
+    contributionsAvailable: cachedProfile.contributions != null,
+    contributionUnavailableReason,
+  });
+}
 
   let contributions = null;
   let streak = 0;
@@ -78,6 +91,11 @@ async function loadUserProfile(username: string, cacheKey: string): Promise<User
     }
   }
 
+  const isOrganization = user.type === 'Organization';
+
+if (isOrganization) {
+  graphqlFailed = false;
+}
   const stats = calculateUserStats(repos, contributions, streak, longestStreak, user.public_repos);
   stats.accountAgeDays = getDaysBetween(user.created_at, new Date().toISOString());
   const languages = calculateLanguageBreakdown(repos);
@@ -87,10 +105,17 @@ async function loadUserProfile(username: string, cacheKey: string): Promise<User
     repos: [],
     contributions,
     contributionsAvailable: contributions !== null,
-    contributionUnavailableReason: contributions !== null ? undefined : hasToken ? 'fetch-failed' : 'missing-token',
-    languages,
-    stats,
-  };
+      contributionUnavailableReason:
+        contributions !== null
+          ? undefined
+          : isOrganization
+            ? 'organization'
+            : hasToken
+              ? 'fetch-failed'
+              : 'missing-token',
+      languages,
+      stats,
+      };
 
   if (!graphqlFailed) {
     await setCachedProfile(cacheKey, profile);
