@@ -116,7 +116,8 @@ export async function getRepoContributorCount(owner: string, repo: string): Prom
 }
 
 export async function getRateLimit(): Promise<{ rate: { limit: number; remaining: number; reset: number } }> {
-  return fetchGitHub('/rate_limit');
+  // Never cached: an old quota is misleading. GitHub does not count this request against the limit.
+  return fetchGitHub('/rate_limit', { revalidate: 0 });
 }
 
 export interface LatestReleaseResult {

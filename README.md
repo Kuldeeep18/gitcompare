@@ -40,6 +40,7 @@ GitCompare uses Next.js API routes to retrieve developer and repository informat
 | `/api/github/compare` | `userA`, `userB` | Compares two GitHub developer profiles. |
 | `/api/github/user` | `username` | Retrieves information about a GitHub user. |
 | `/api/github/repos` | `repo` | Retrieves repository details. |
+| `/api/github/rate-limit` | None | Reports the remaining GitHub API quota, when it resets, and whether a token is configured. Never returns the token. |
 
 ### Example Requests
 
@@ -51,6 +52,9 @@ GitCompare uses Next.js API routes to retrieve developer and repository informat
 
 **Retrieve repository details:**
 `/api/github/repos?repo=facebook/react`
+
+**Check the GitHub API quota:**
+`/api/github/rate-limit`
 
 ---
 
