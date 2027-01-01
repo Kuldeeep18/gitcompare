@@ -103,4 +103,80 @@ describe('github-api REST client (#77)', () => {
     expect(repos).toHaveLength(500);
     expect(fetchMock).toHaveBeenCalledTimes(5);
   });
+
+  it('fetches pages 2..lastPage in parallel via Link rel="last" while preserving order', async () => {
+    const page1 = Array.from({ length: 100 }, (_, i) => makeRepo({ id: 100 + i }));
+    const page2 = Array.from({ length: 100 }, (_, i) => makeRepo({ id: 200 + i }));
+    const page3 = Array.from({ length: 12 }, (_, i) => makeRepo({ id: 300 + i }));
+
+    let active = 0;
+    let maxConcurrent = 0;
+    const resolvers: Array<() => void> = [];
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('page=1')) {
+        return jsonResponse(page1, 200, {
+          link: '<https://api.github.com/users/octocat/repos?per_page=100&page=2>; rel="next", <https://api.github.com/users/octocat/repos?per_page=100&page=3>; rel="last"',
+        });
+      }
+      active++;
+      maxConcurrent = Math.max(maxConcurrent, active);
+      await new Promise<void>((resolve) => {
+        resolvers.push(resolve);
+        if (resolvers.length === 2) {
+          // Resolve page 3 before page 2 to confirm order is still [page1, page2, page3].
+          resolvers[1]();
+          resolvers[0]();
+        }
+      });
+      active--;
+      return jsonResponse(url.includes('page=2') ? page2 : page3);
+    });
+
+    const repos = await getUserRepos('octocat');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(maxConcurrent).toBe(2);
+    expect(repos).toHaveLength(212);
+    expect(repos[0].id).toBe(100);
+    expect(repos[100].id).toBe(200);
+    expect(repos[200].id).toBe(300);
+    expect(repos[211].id).toBe(311);
+  });
+
+  it('caps parallel Link rel="last" pagination at 5 pages', async () => {
+    const makePage = (offset: number) =>
+      Array.from({ length: 100 }, (_, i) => makeRepo({ id: offset + i }));
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      const match = url.match(/page=(\d+)/);
+      const pageNum = match ? Number(match[1]) : 1;
+      if (pageNum === 1) {
+        return jsonResponse(makePage(100), 200, {
+          link: '<https://api.github.com/users/huge-org/repos?per_page=100&page=9>; rel="last"',
+        });
+      }
+      return jsonResponse(makePage(pageNum * 100));
+    });
+
+    const repos = await getUserRepos('huge-org');
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(repos).toHaveLength(500);
+    expect(repos[0].id).toBe(100);
+    expect(repos[400].id).toBe(500);
+  });
+
+  it('handles Link rel="last" pointing to page 1 without extra requests', async () => {
+    const page1 = Array.from({ length: 100 }, (_, i) => makeRepo({ id: i + 1 }));
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      jsonResponse(page1, 200, {
+        link: '<https://api.github.com/users/exact100/repos?per_page=100&page=1>; rel="last"',
+      })
+    );
+
+    const repos = await getUserRepos('exact100');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(repos).toHaveLength(100);
+  });
 });
