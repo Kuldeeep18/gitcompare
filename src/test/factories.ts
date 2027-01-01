@@ -97,6 +97,7 @@ export function makeLanguages(names: string[]): LanguageBreakdown[] {
 
 export function makeProfile(overrides: {
   user?: Partial<GitHubUser>;
+  contributions?: ContributionsCollection;
   stats?: Partial<UserStats>;
   languages?: LanguageBreakdown[];
   repos?: GitHubRepo[];
@@ -104,7 +105,7 @@ export function makeProfile(overrides: {
   return {
     user: makeUser(overrides.user),
     repos: overrides.repos ?? [],
-    contributions: null,
+    contributions: overrides.contributions ?? null,
     languages: overrides.languages ?? [],
     stats: makeStats(overrides.stats),
   };

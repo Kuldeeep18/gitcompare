@@ -22,6 +22,8 @@ test.describe('analytics page', () => {
     await expect(page.getByRole('heading', { name: 'Score Breakdown' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Earned Badges' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Repository Highlights' })).toBeVisible();
+    const contributed = page.locator('dl > div').filter({ hasText: 'Repos contributed to' });
+    await expect(contributed.getByText('17', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Save to Leaderboard' }).click();
     await expect(page.getByText('@octo-alpha saved to leaderboard!')).toBeVisible();

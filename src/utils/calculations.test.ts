@@ -31,14 +31,16 @@ describe('calculateUserStats', () => {
     const contributions = makeContributions({
       totalPullRequestContributions: 21,
       totalIssueContributions: 8,
-      totalRepositoryContributions: 5,
+      totalRepositoryContributions: 0,
       contributionCalendar: { totalContributions: 640, weeks: [] },
     });
-    const stats = calculateUserStats([], contributions, 3);
+    const stats = calculateUserStats([], contributions, 3, 3, 0, 3);
     expect(stats.totalContributions).toBe(640);
     expect(stats.totalPRs).toBe(21);
     expect(stats.totalIssues).toBe(8);
-    expect(stats.reposContributedTo).toBe(5);
+    expect(stats.reposContributedTo).toBe(3);
+    const profile = makeProfile({ user: { public_repos: 0 }, stats });
+    expect(calculateDeveloperScore(profile).breakdown.growth).toBe(18);
   });
 
   it('handles no repos and no contributions without dividing by zero', () => {

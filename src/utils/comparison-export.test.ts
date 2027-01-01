@@ -84,6 +84,11 @@ describe('comparison export', () => {
     const input = fixture();
     input.userA.contributions = makeContributions();
     input.userA.stats.totalContributions = 42;
+    input.userA.stats.reposContributedTo = 3;
+    expect(formatComparisonMarkdown(input)).toContain('| reposContributedTo | 3 | N/A |');
+    const report = JSON.parse(formatComparisonJSON(input));
+    expect(report.userA.stats.reposContributedTo).toBe(3);
+    expect(report.userB.stats.reposContributedTo).toBeNull();
     expect(formatComparisonMarkdown(input)).toContain('| totalContributions | 42 | N/A |');
     expect(JSON.parse(formatComparisonJSON(input)).userA.stats.totalContributions).toBe(42);
   });

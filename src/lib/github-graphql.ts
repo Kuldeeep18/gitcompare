@@ -56,6 +56,7 @@ query($userName: String!) {
     bio
     followers { totalCount }
     following { totalCount }
+    repositoriesContributedTo(first: 1, includeUserRepositories: true) { totalCount }
     contributionsCollection {
       totalCommitContributions
       totalPullRequestContributions

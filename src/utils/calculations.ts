@@ -43,6 +43,7 @@ export function calculateUserStats(
   streak: number,
   longestStreak: number = streak,
   publicRepos?: number,
+  reposContributedTo = 0,
 ): UserStats {
   const totalStars = repos.reduce((sum, r) => sum + r.stargazers_count, 0);
   const totalForks = repos.reduce((sum, r) => sum + r.forks_count, 0);
@@ -64,7 +65,7 @@ export function calculateUserStats(
     longestStreak,
     totalPRs: contributions?.totalPullRequestContributions ?? 0,
     totalIssues: contributions?.totalIssueContributions ?? 0,
-    reposContributedTo: contributions?.totalRepositoryContributions ?? 0,
+    reposContributedTo,
     ...getRepoScanInfo(repos.length, publicRepos),
     yearlyTimeline: calculateYearlyTimeline(repos),
   };

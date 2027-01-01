@@ -81,6 +81,7 @@ export interface GraphQLUser {
   bio: string | null;
   followers: { totalCount: number };
   following: { totalCount: number };
+  repositoriesContributedTo: { totalCount: number };
   contributionsCollection: ContributionsCollection;
 }
 

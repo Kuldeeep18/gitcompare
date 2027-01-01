@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeProfile } from '@/test/factories';
+import { makeContributions, makeProfile } from '@/test/factories';
 import {
   getInsightWinnerBadge,
   getProfileRepoScan,
@@ -27,6 +27,7 @@ describe('repository scan metadata', () => {
 describe('repository highlights', () => {
   it('formats top repos and numeric highlights', () => {
     const profile = makeProfile({
+      contributions: makeContributions(),
       stats: {
         mostStarredRepo: { name: 'popular', stars: 1200 },
         mostForkedRepo: { name: 'forked', forks: 45 },
@@ -47,7 +48,14 @@ describe('repository highlights', () => {
     expect(highlights[0].value).toBe('No repositories yet');
     expect(highlights[1].value).toBe('No repositories yet');
     expect(highlights[2].value).toBe('0');
-    expect(highlights[3].detail).toBe('No contribution data');
+    expect(highlights[3]).toMatchObject({ value: 'N/A', detail: 'No contribution data' });
+  });
+
+  it('shows a measured zero when contribution data is available', () => {
+    const profile = makeProfile({ contributions: makeContributions() });
+    expect(getRepositoryHighlights(profile)[3]).toMatchObject({
+      value: '0', detail: 'From contribution data',
+    });
   });
 });
 

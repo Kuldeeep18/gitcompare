@@ -89,6 +89,7 @@ describe('fetchUserProfile & compareUsers', () => {
       bio: null,
       followers: { totalCount: 10 },
       following: { totalCount: 1 },
+      repositoriesContributedTo: { totalCount: 3 },
       contributionsCollection: makeContributions({
         contributionCalendar: {
           totalContributions: 42,
@@ -99,6 +100,7 @@ describe('fetchUserProfile & compareUsers', () => {
 
     const profile = await promise;
     expect(profile.contributions?.contributionCalendar.totalContributions).toBe(42);
+    expect(profile.stats.reposContributedTo).toBe(3);
     expect(setCacheSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -171,6 +173,7 @@ describe('fetchUserProfile & compareUsers', () => {
       bio: null,
       followers: { totalCount: 10 },
       following: { totalCount: 1 },
+      repositoriesContributedTo: { totalCount: 3 },
       contributionsCollection: makeContributions({
         contributionCalendar: {
           totalContributions: u.toLowerCase() === 'alice' ? 2500 : 300,
@@ -292,6 +295,7 @@ describe('fetchUserProfile & compareUsers', () => {
       bio: null,
       followers: { totalCount: 42 },
       following: { totalCount: 7 },
+      repositoriesContributedTo: { totalCount: 3 },
       contributionsCollection: makeContributions({
         contributionCalendar: {
           totalContributions: 150,
@@ -395,6 +399,7 @@ describe('fetchUserProfile & compareUsers', () => {
       bio: null,
       followers: { totalCount: 1 },
       following: { totalCount: 1 },
+      repositoriesContributedTo: { totalCount: 3 },
       contributionsCollection: makeContributions(),
     });
 

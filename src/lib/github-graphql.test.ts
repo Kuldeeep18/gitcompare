@@ -157,6 +157,7 @@ describe('getUserContributions (#77)', () => {
       bio: null,
       followers: { totalCount: 10 },
       following: { totalCount: 5 },
+      repositoriesContributedTo: { totalCount: 3 },
       contributionsCollection: calendarFromCounts([1, 2]),
     };
 
@@ -175,6 +176,7 @@ describe('getUserContributions (#77)', () => {
     expect(parsedBody.variables).toEqual({ userName: 'octocat' });
     expect(parsedBody.query).not.toContain('repositories(');
     expect(parsedBody.query).toContain('contributionsCollection');
+    expect(parsedBody.query).toMatch(/repositoriesContributedTo\([^)]*includeUserRepositories:\s*true[^)]*\)\s*\{\s*totalCount\s*\}/);
   });
 
   it('handles HTTP rate-limit and server errors', async () => {

@@ -54,8 +54,8 @@ export function getRepositoryHighlights(profile: UserProfile): RepositoryHighlig
     },
     {
       label: 'Repos contributed to',
-      value: formatNumber(stats.reposContributedTo),
-      detail: stats.reposContributedTo > 0 ? 'From contribution data' : 'No contribution data',
+      value: profile.contributions ? formatNumber(stats.reposContributedTo) : 'N/A',
+      detail: profile.contributions ? 'From contribution data' : 'No contribution data',
     },
   ];
 }

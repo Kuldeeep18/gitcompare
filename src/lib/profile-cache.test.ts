@@ -33,9 +33,9 @@ describe('profile cache', () => {
   it('creates normalized, versioned cache keys', () => {
     delete process.env.GITHUB_TOKEN;
 
-    expect(CACHE_VERSION).toBe('v3');
+    expect(CACHE_VERSION).toBe('v4');
     expect(getProfileCacheKey('  DivyaDev  ')).toBe(
-      'gitcompare:profile:v3:anonymous:divyadev'
+      'gitcompare:profile:v4:anonymous:divyadev'
     );
   });
 
@@ -43,7 +43,7 @@ describe('profile cache', () => {
     process.env.GITHUB_TOKEN = 'test-token';
 
     expect(getProfileCacheKey('DivyaDev')).toBe(
-      'gitcompare:profile:v3:authenticated:divyadev'
+      'gitcompare:profile:v4:authenticated:divyadev'
     );
   });
 

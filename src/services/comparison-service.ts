@@ -96,7 +96,12 @@ async function loadUserProfile(username: string, cacheKey: string): Promise<User
 if (isOrganization) {
   graphqlFailed = false;
 }
-  const stats = calculateUserStats(repos, contributions, streak, longestStreak, user.public_repos);
+  const contributedRepoCount = graphqlOutcome?.ok
+    ? graphqlOutcome.data.repositoriesContributedTo.totalCount
+    : 0;
+  const stats = calculateUserStats(
+    repos, contributions, streak, longestStreak, user.public_repos, contributedRepoCount,
+  );
   stats.accountAgeDays = getDaysBetween(user.created_at, new Date().toISOString());
   const languages = calculateLanguageBreakdown(repos);
 
