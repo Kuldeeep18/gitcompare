@@ -96,6 +96,7 @@ async function loadUserProfile(username: string, cacheKey: string): Promise<User
 if (isOrganization) {
   graphqlFailed = false;
 }
+  // totalRepositoryContributions counts repos created. Use the connection's totalCount to count distinct repos contributed to.
   const contributedRepoCount = graphqlOutcome?.ok
     ? graphqlOutcome.data.repositoriesContributedTo.totalCount
     : 0;
