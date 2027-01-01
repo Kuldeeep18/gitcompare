@@ -1,5 +1,5 @@
 const CACHE_TTL_SECONDS = 300;
-const CACHE_VERSION = 'v2';
+export const CACHE_VERSION = 'v3';
 const REDIS_TIMEOUT_MS = 2_000;
 
 function getRedisConfig() {

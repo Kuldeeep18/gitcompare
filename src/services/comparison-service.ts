@@ -13,7 +13,10 @@ import { getProfileRepoScan } from '@/utils/repository-highlights';
 const inFlightProfiles = new Map<string, Promise<UserProfile>>();
 
 function ensureLongestStreak(profile: UserProfile): UserProfile {
-  if (Number.isFinite(profile.stats?.longestStreak) && Number.isFinite(profile.stats?.reposScanned)) {
+  const hasLongestStreak = Number.isFinite(profile.stats?.longestStreak);
+  const hasReposScanned = Number.isFinite(profile.stats?.reposScanned);
+  const hasEmptyRepos = Array.isArray(profile.repos) && profile.repos.length === 0;
+  if (hasLongestStreak && hasReposScanned && hasEmptyRepos) {
     return profile;
   }
 
@@ -25,9 +28,10 @@ function ensureLongestStreak(profile: UserProfile): UserProfile {
 
   return {
     ...profile,
+    repos: [],
     stats: {
       ...profile.stats,
-      longestStreak: Number.isFinite(profile.stats?.longestStreak) ? profile.stats.longestStreak : longestStreak,
+      longestStreak: hasLongestStreak ? profile.stats.longestStreak : longestStreak,
       ...getProfileRepoScan(profile),
     },
   };
@@ -80,7 +84,7 @@ async function loadUserProfile(username: string, cacheKey: string): Promise<User
 
   const profile: UserProfile = {
     user,
-    repos,
+    repos: [],
     contributions,
     contributionsAvailable: contributions !== null,
     contributionUnavailableReason: contributions !== null ? undefined : hasToken ? 'fetch-failed' : 'missing-token',

@@ -4,6 +4,7 @@ import {
   calculateDeveloperScore,
   calculateLanguageBreakdown,
   calculateUserStats,
+  calculateYearlyTimeline,
 } from './calculations';
 import { LANGUAGE_COLORS, SCORE_WEIGHTS } from './constants';
 import { makeContributions, makeLanguages, makeProfile, makeRepo } from '@/test/factories';
@@ -60,6 +61,48 @@ describe('calculateUserStats', () => {
     ];
     calculateUserStats(repos, null, 0);
     expect(repos.map((r) => r.name)).toEqual(['a', 'b']);
+  });
+
+  it('includes yearlyTimeline and truncation flag in calculated stats', () => {
+    const repos = [
+      makeRepo({ name: 'r1', created_at: '2022-03-10T00:00:00Z', stargazers_count: 10 }),
+      makeRepo({ name: 'r2', created_at: '2024-07-01T00:00:00Z', stargazers_count: 5 }),
+    ];
+    const stats = calculateUserStats(repos, null, 0, 0, 600);
+    expect(stats.reposTruncated).toBe(true);
+    expect(stats.yearlyTimeline).toEqual([
+      { year: 2022, reposCreated: 1, cumulativeRepos: 1, starsEarned: 10 },
+      { year: 2024, reposCreated: 1, cumulativeRepos: 2, starsEarned: 5 },
+    ]);
+  });
+});
+
+describe('calculateYearlyTimeline', () => {
+  it('aggregates multiple repositories in the same year and across years chronologically', () => {
+    const repos = [
+      makeRepo({ name: 'late', created_at: '2024-11-01T00:00:00Z', stargazers_count: 7 }),
+      makeRepo({ name: 'early-a', created_at: '2021-02-15T00:00:00Z', stargazers_count: 3 }),
+      makeRepo({ name: 'early-b', created_at: '2021-09-20T00:00:00Z', stargazers_count: 12 }),
+    ];
+    expect(calculateYearlyTimeline(repos)).toEqual([
+      { year: 2021, reposCreated: 2, cumulativeRepos: 2, starsEarned: 15 },
+      { year: 2024, reposCreated: 1, cumulativeRepos: 3, starsEarned: 7 },
+    ]);
+  });
+
+  it('skips missing and invalid created_at values without throwing', () => {
+    const repos = [
+      makeRepo({ name: 'valid', created_at: '2023-05-01T00:00:00Z', stargazers_count: 4 }),
+      makeRepo({ name: 'missing', created_at: '', stargazers_count: 99 }),
+      makeRepo({ name: 'invalid', created_at: 'not-a-date', stargazers_count: 50 }),
+    ];
+    expect(calculateYearlyTimeline(repos)).toEqual([
+      { year: 2023, reposCreated: 1, cumulativeRepos: 1, starsEarned: 4 },
+    ]);
+  });
+
+  it('returns an empty array for empty repositories', () => {
+    expect(calculateYearlyTimeline([])).toEqual([]);
   });
 });
 

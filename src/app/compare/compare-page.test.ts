@@ -13,6 +13,7 @@ const hookState = {
   cursor: 0,
   refs: [] as Array<{ current: unknown }>,
   refCursor: 0,
+  effects: [] as Array<{ effect: () => void | (() => void); deps?: readonly unknown[] }>,
 };
 
 function resetHooks() {
@@ -20,6 +21,7 @@ function resetHooks() {
   hookState.cursor = 0;
   hookState.refs = [];
   hookState.refCursor = 0;
+  hookState.effects = [];
 }
 
 vi.mock('next/navigation', () => ({
@@ -67,6 +69,7 @@ vi.mock('react', async () => {
       if (!hookState.active) {
         return actual.useEffect(effect, deps);
       }
+      hookState.effects.push({ effect, deps });
     },
   };
 });
@@ -120,15 +123,19 @@ function makeHookProps(result: ComparisonResult | null) {
   };
 }
 
-function renderInteractive(result: ComparisonResult | null): AnyElement {
+function renderWithProps(props: ReturnType<typeof makeHookProps>): AnyElement {
   hookState.active = true;
   hookState.cursor = 0;
   hookState.refCursor = 0;
   try {
-    return CompareView(makeHookProps(result)) as AnyElement;
+    return CompareView(props) as AnyElement;
   } finally {
     hookState.active = false;
   }
+}
+
+function renderInteractive(result: ComparisonResult | null): AnyElement {
+  return renderWithProps(makeHookProps(result));
 }
 
 describe('CompareView', () => {
@@ -243,6 +250,35 @@ describe('CompareView', () => {
     syncedSearchBar?.props.onCompare?.();
     tree = renderInteractive(pair2);
     expect(findElement(tree, toggleSelector)?.props['aria-expanded']).toBe(false);
+  });
+
+  it('drops the previous comparison and the launcher pair when the query loses a user', () => {
+    currentSearchParams = new URLSearchParams('user1=octo&user2=hubot');
+    const props = makeHookProps(makeComparison('OctoCat', 'Hubot'));
+    renderWithProps(props);
+
+    // The pair effect comes first; with both users it compares and leaves the
+    // launcher alone.
+    expect(hookState.effects).toHaveLength(2);
+    hookState.effects[0].effect();
+    expect(props.compare).toHaveBeenCalledWith('octo', 'hubot');
+    expect(props.reset).not.toHaveBeenCalled();
+
+    // Re-open the launcher on this pair. useState slots: statusMessage is 0,
+    // the launcher pair key 1, exportingPdf 2.
+    hookState.values[1] = JSON.stringify(['OctoCat', 'Hubot']);
+
+    for (const query of ['', 'user1=octo']) {
+      currentSearchParams = new URLSearchParams(query);
+      hookState.effects = [];
+      renderWithProps(props);
+      hookState.effects[0].effect();
+
+      expect(props.compare).toHaveBeenCalledTimes(1);
+      expect.soft(hookState.values[1]).toBeNull();
+      expect.soft(props.reset).toHaveBeenCalled();
+    }
+    expect(props.reset).toHaveBeenCalledTimes(2);
   });
 });
 

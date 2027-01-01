@@ -1,9 +1,41 @@
-import { UserProfile, UserStats } from '@/types/comparison';
+import { UserProfile, UserStats, YearlyTimelinePoint } from '@/types/comparison';
 import { DeveloperScore, AchievementBadge } from '@/types/analytics';
 import { GitHubRepo, LanguageBreakdown, ContributionsCollection } from '@/types/github';
 import { BADGE_DEFINITIONS, SCORE_WEIGHTS } from './constants';
 import { getLanguageColor } from './language-colors';
 import { getRepoScanInfo } from './repository-highlights';
+
+export function calculateYearlyTimeline(repos: GitHubRepo[]): YearlyTimelinePoint[] {
+  const byYear = new Map<number, { reposCreated: number; starsEarned: number }>();
+
+  for (const repo of repos) {
+    if (!repo.created_at) continue;
+    const timestamp = Date.parse(repo.created_at);
+    if (!Number.isFinite(timestamp)) continue;
+
+    const year = new Date(timestamp).getUTCFullYear();
+    if (!Number.isInteger(year) || year < 1970 || year > 9999) continue;
+
+    const current = byYear.get(year) ?? { reposCreated: 0, starsEarned: 0 };
+    current.reposCreated += 1;
+    current.starsEarned += Number.isFinite(repo.stargazers_count) ? repo.stargazers_count : 0;
+    byYear.set(year, current);
+  }
+
+  const sortedYears = Array.from(byYear.keys()).sort((a, b) => a - b);
+  let cumulativeRepos = 0;
+
+  return sortedYears.map((year) => {
+    const bucket = byYear.get(year)!;
+    cumulativeRepos += bucket.reposCreated;
+    return {
+      year,
+      reposCreated: bucket.reposCreated,
+      cumulativeRepos,
+      starsEarned: bucket.starsEarned,
+    };
+  });
+}
 
 export function calculateUserStats(
   repos: GitHubRepo[],
@@ -34,6 +66,7 @@ export function calculateUserStats(
     totalIssues: contributions?.totalIssueContributions ?? 0,
     reposContributedTo: contributions?.totalRepositoryContributions ?? 0,
     ...getRepoScanInfo(repos.length, publicRepos),
+    yearlyTimeline: calculateYearlyTimeline(repos),
   };
 }
 

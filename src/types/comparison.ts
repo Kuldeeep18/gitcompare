@@ -10,6 +10,13 @@ export interface UserProfile {
   stats: UserStats;
 }
 
+export interface YearlyTimelinePoint {
+  year: number;
+  reposCreated: number;
+  cumulativeRepos: number;
+  starsEarned: number;
+}
+
 export interface UserStats {
   totalStars: number;
   totalForks: number;
@@ -26,6 +33,7 @@ export interface UserStats {
   reposContributedTo: number;
   reposScanned: number;
   reposTruncated: boolean;
+  yearlyTimeline?: YearlyTimelinePoint[];
 }
 
 export interface ComparisonResult {

@@ -209,4 +209,160 @@ describe('fetchUserProfile & compareUsers', () => {
     expect(degraded.insights.find(insight => insight.title === 'Consistency King')).toBeUndefined();
     expect(degraded.winner.find(entry => entry.category === 'Followers')).toBeDefined();
   });
+
+  it('computes stats and languages from fetched repos, then strips raw repos from returned and cached profiles', async () => {
+    process.env.GITHUB_TOKEN = 'test-token';
+    vi.spyOn(profileCache, 'getCachedProfile').mockResolvedValue(null);
+    const setCacheSpy = vi.spyOn(profileCache, 'setCachedProfile').mockResolvedValue();
+
+    const fetchedRepos = [
+      makeRepo({
+        name: 'alpha',
+        stargazers_count: 120,
+        forks_count: 30,
+        watchers_count: 12,
+        language: 'TypeScript',
+        fork: false,
+      }),
+      makeRepo({
+        name: 'beta',
+        stargazers_count: 80,
+        forks_count: 10,
+        watchers_count: 8,
+        language: 'Python',
+        fork: false,
+      }),
+      makeRepo({
+        name: 'gamma-fork',
+        stargazers_count: 5,
+        forks_count: 2,
+        watchers_count: 1,
+        language: 'Go',
+        fork: true,
+      }),
+    ];
+
+    vi.spyOn(githubApi, 'getUser').mockResolvedValue(
+      makeUser({ login: 'StrippedUser', public_repos: 10 })
+    );
+    vi.spyOn(githubApi, 'getUserRepos').mockResolvedValue(fetchedRepos);
+    vi.spyOn(githubGraphql, 'getUserContributions').mockResolvedValue({
+      login: 'StrippedUser',
+      name: 'Stripped User',
+      avatarUrl: 'https://github.com/stripped.png',
+      bio: null,
+      followers: { totalCount: 42 },
+      following: { totalCount: 7 },
+      contributionsCollection: makeContributions({
+        contributionCalendar: {
+          totalContributions: 150,
+          weeks: [
+            {
+              contributionDays: [
+                { contributionCount: 3, date: '2026-12-30', weekday: 3, color: '#000' },
+                { contributionCount: 1, date: '2026-12-31', weekday: 4, color: '#000' },
+              ],
+            },
+          ],
+        },
+      }),
+    });
+
+    const profile = await fetchUserProfile('StrippedUser');
+
+    // Stats and languages were computed from the full fetched repo list before stripping.
+    expect(profile.stats.totalStars).toBe(205);
+    expect(profile.stats.totalForks).toBe(42);
+    expect(profile.stats.totalWatchers).toBe(21);
+    expect(profile.stats.mostStarredRepo).toEqual({ name: 'alpha', stars: 120 });
+    expect(profile.stats.mostForkedRepo).toEqual({ name: 'alpha', forks: 30 });
+    expect(profile.stats.reposScanned).toBe(3);
+    expect(profile.stats.reposTruncated).toBe(true);
+    expect(profile.languages.map((l) => l.name)).toEqual(['TypeScript', 'Python']);
+
+    // Returned profile has an empty repos array.
+    expect(profile.repos).toEqual([]);
+
+    // Cached profile written to Redis also has an empty repos array and preserves metadata.
+    expect(setCacheSpy).toHaveBeenCalledTimes(1);
+    const [, cachedPayload] = setCacheSpy.mock.calls[0];
+    const cached = cachedPayload as typeof profile;
+    expect(cached.repos).toEqual([]);
+    expect(cached.stats.totalStars).toBe(205);
+    expect(cached.stats.reposScanned).toBe(3);
+    expect(cached.stats.reposTruncated).toBe(true);
+    expect(cached.languages).toEqual(profile.languages);
+    expect(JSON.stringify(cached)).not.toContain('gamma-fork');
+  });
+
+  it('derives legacy scan metadata and longestStreak before stripping raw repos on warm cache hits', async () => {
+    process.env.GITHUB_TOKEN = 'test-token';
+    const legacyCached = makeProfile({
+      user: { login: 'LegacyCache', public_repos: 5 },
+      repos: [
+        makeRepo({ name: 'legacy-repo-1' }),
+        makeRepo({ name: 'legacy-repo-2' }),
+      ],
+      stats: {
+        totalStars: 55,
+        contributionStreak: 1,
+      },
+    });
+    legacyCached.contributions = makeContributions({
+      contributionCalendar: {
+        totalContributions: 3,
+        weeks: [
+          {
+            contributionDays: [
+              { contributionCount: 1, date: '2026-12-01', weekday: 2, color: '#000' },
+              { contributionCount: 1, date: '2026-12-02', weekday: 3, color: '#000' },
+              { contributionCount: 1, date: '2026-12-03', weekday: 4, color: '#000' },
+            ],
+          },
+        ],
+      },
+    });
+    delete (legacyCached.stats as { longestStreak?: number }).longestStreak;
+    delete (legacyCached.stats as { reposScanned?: number }).reposScanned;
+    delete (legacyCached.stats as { reposTruncated?: boolean }).reposTruncated;
+
+    vi.spyOn(profileCache, 'getCachedProfile').mockResolvedValue(legacyCached);
+    const getUserSpy = vi.spyOn(githubApi, 'getUser');
+
+    const profile = await fetchUserProfile('LegacyCache');
+
+    expect(getUserSpy).not.toHaveBeenCalled();
+    expect(profile.stats.longestStreak).toBe(3);
+    expect(profile.stats.reposScanned).toBe(2);
+    expect(profile.stats.reposTruncated).toBe(true);
+    expect(profile.stats.totalStars).toBe(55);
+    expect(profile.repos).toEqual([]);
+  });
+
+  it('does not expose raw repositories in compareUsers API-facing payloads', async () => {
+    process.env.GITHUB_TOKEN = 'test-token';
+    vi.spyOn(profileCache, 'getCachedProfile').mockResolvedValue(null);
+    vi.spyOn(profileCache, 'setCachedProfile').mockResolvedValue();
+    vi.spyOn(githubApi, 'getUser').mockImplementation(async (u) =>
+      makeUser({ login: u, public_repos: 1 })
+    );
+    vi.spyOn(githubApi, 'getUserRepos').mockImplementation(async (u) => [
+      makeRepo({ name: `${u}-secret-raw-repo`, stargazers_count: 10 }),
+    ]);
+    vi.spyOn(githubGraphql, 'getUserContributions').mockResolvedValue({
+      login: 'user',
+      name: 'User',
+      avatarUrl: 'https://github.com/user.png',
+      bio: null,
+      followers: { totalCount: 1 },
+      following: { totalCount: 1 },
+      contributionsCollection: makeContributions(),
+    });
+
+    const result = await compareUsers('Alice', 'Bob');
+    expect(result.userA.repos).toEqual([]);
+    expect(result.userB.repos).toEqual([]);
+    expect(result.userA.stats.mostStarredRepo?.name).toBe('Alice-secret-raw-repo');
+    expect(result.userB.stats.mostStarredRepo?.name).toBe('Bob-secret-raw-repo');
+  });
 });
