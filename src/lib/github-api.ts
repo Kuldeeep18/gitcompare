@@ -51,20 +51,41 @@ export async function getUser(username: string): Promise<GitHubUser> {
 }
 
 export async function getUserRepos(username: string): Promise<GitHubRepo[]> {
-  const allRepos: GitHubRepo[] = [];
-  let page = 1;
   const perPage = 100;
-  
-  while (true) {
-    const repos = await fetchGitHub<GitHubRepo[]>(
-      `/users/${encodeURIComponent(username)}/repos?per_page=${perPage}&page=${page}&sort=updated&type=owner`
+  const maxPages = 5;
+  const encoded = encodeURIComponent(username);
+  const pageEndpoint = (page: number) =>
+    `/users/${encoded}/repos?per_page=${perPage}&page=${page}&sort=updated&type=owner`;
+
+  const firstRes = await requestGitHub(pageEndpoint(1));
+  const firstRepos: GitHubRepo[] = await firstRes.json();
+  if (firstRepos.length < perPage) return firstRepos;
+
+  const lastPage = parseLastPageFromLinkHeader(firstRes.headers.get('link'));
+  if (lastPage !== null) {
+    const cappedLastPage = Math.min(lastPage, maxPages);
+    if (cappedLastPage <= 1) return firstRepos;
+    const remainingPages = await Promise.all(
+      Array.from({ length: cappedLastPage - 1 }, (_, i) =>
+        fetchGitHub<GitHubRepo[]>(pageEndpoint(i + 2))
+      )
     );
+    const allRepos: GitHubRepo[] = [...firstRepos];
+    for (const pageRepos of remainingPages) {
+      allRepos.push(...pageRepos);
+    }
+    return allRepos;
+  }
+
+  const allRepos: GitHubRepo[] = [...firstRepos];
+  let page = 2;
+  while (page <= maxPages) {
+    const repos = await fetchGitHub<GitHubRepo[]>(pageEndpoint(page));
     allRepos.push(...repos);
     if (repos.length < perPage) break;
     page++;
-    if (page > 5) break; // Safety limit: max 500 repos
   }
-  
+
   return allRepos;
 }
 
