@@ -136,7 +136,7 @@ describe('getUserContributions (#77)', () => {
     const mockUser: GraphQLUser = {
       login: 'octocat',
       name: 'Octo Cat',
-      avatarUrl: 'https://github.com/octocat.png',
+      avatarUrl: 'https://avatars.githubusercontent.com/u/583231?v=4',
       bio: null,
       followers: { totalCount: 10 },
       following: { totalCount: 5 },

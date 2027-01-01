@@ -22,6 +22,8 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { AvatarFallback } from '@/components/shared/avatar-fallback';
+import { safeGitHubAvatarUrl } from '@/lib/avatar-url';
 import { formatNumber } from '@/utils/format';
 import { validateGitHubUsername } from '@/lib/comparison-usernames';
 import type { LeaderboardEntry } from '@/types/analytics';
@@ -452,6 +454,7 @@ function LeaderboardContent() {
                       !isSelected && selectedUsers.length >= MAX_COMPARE_SELECTION;
                     const isRefreshing = Boolean(refreshingUsers[entry.username]);
                     const rowError = refreshErrors[entry.username];
+                    const avatarUrl = safeGitHubAvatarUrl(entry.avatarUrl);
                     return (
                       <tr key={entry.username} className="hover:bg-muted/60 dark:hover:bg-white/5 transition-colors">
                         <td className="py-4 px-3 text-center">
@@ -475,7 +478,21 @@ function LeaderboardContent() {
                         <td className="py-4 px-6">
                           <div className="flex items-center gap-3">
                             <div className="relative h-9 w-9 rounded-full overflow-hidden border border-border dark:border-white/10 shrink-0">
-                              <Image src={entry.avatarUrl} alt={entry.username} fill className="object-cover" />
+                              {avatarUrl ? (
+                                <Image
+                                  src={avatarUrl}
+                                  alt={entry.username}
+                                  fill
+                                  sizes="36px"
+                                  className="object-cover"
+                                />
+                              ) : (
+                                <AvatarFallback
+                                  label={entry.username}
+                                  username={entry.username}
+                                  className="absolute inset-0 h-full w-full text-xs"
+                                />
+                              )}
                             </div>
                             <div className="min-w-0">
                               <Link

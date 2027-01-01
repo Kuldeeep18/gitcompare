@@ -9,7 +9,7 @@ describe('ComparisonHeader', () => {
     user: {
       login: 'octo',
       name: 'Octo Cat',
-      avatar_url: 'https://github.com/octo.png',
+      avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4',
     },
   });
 
@@ -17,7 +17,7 @@ describe('ComparisonHeader', () => {
     user: {
       login: 'hubot',
       name: 'Hubot',
-      avatar_url: 'https://github.com/hubot.png',
+      avatar_url: 'https://avatars.githubusercontent.com/u/2?v=4',
     },
   });
 
@@ -53,6 +53,30 @@ describe('ComparisonHeader', () => {
     expect(html.match(/<img\b/g)).toHaveLength(2);
     expect(html).toMatch(/<img\b[^>]*alt="Octo Cat"/);
     expect(html).toMatch(/<img\b[^>]*alt="Hubot"/);
+  });
+
+  it('renders username fallbacks instead of unsafe avatars', () => {
+    const html = render({
+      userA: makeProfile({
+        user: {
+          login: 'octo',
+          name: '   ',
+          avatar_url: 'javascript:alert(1)',
+        },
+      }),
+      userB: makeProfile({
+        user: {
+          login: 'hubot',
+          name: null,
+          avatar_url: 'https://example.com/avatar.png',
+        },
+      }),
+    });
+
+    expect(html).toContain('aria-label="octo"');
+    expect(html).toContain('aria-label="hubot"');
+    expect(html).not.toContain('javascript:');
+    expect(html).not.toContain('https://example.com');
   });
 
   it.each([null, ''])(

@@ -14,6 +14,8 @@ import { UserProfile } from '@/types/comparison';
 import { RepositoryHighlights } from '@/components/comparison/repository-highlights';
 import { YearlyTimelineChart } from '@/components/comparison/yearly-timeline-chart';
 import { contributionNotice } from '@/utils/contribution-availability';
+import { AvatarFallback } from '@/components/shared/avatar-fallback';
+import { safeGitHubAvatarUrl } from '@/lib/avatar-url';
 
 function AnalyticsContent() {
   const router = useRouter();
@@ -278,16 +280,26 @@ function AnalyticsContent() {
 
 export function AnalyticsProfileHeader({ profile }: { profile: UserProfile }) {
   const githubUrl = safeExternalUrl(profile.user.html_url);
+  const avatarUrl = safeGitHubAvatarUrl(profile.user.avatar_url);
+  const label = profile.user.name?.trim() || profile.user.login?.trim() || 'User';
   return (
     <div className="flex flex-col gap-4 rounded-2xl border border-border dark:border-white/10 bg-card/30 p-6 sm:flex-row sm:items-center">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={profile.user.avatar_url}
-        alt={profile.user.name || profile.user.login}
-        className="h-16 w-16 rounded-full object-cover"
-      />
+      {avatarUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={avatarUrl}
+          alt={label}
+          className="h-16 w-16 rounded-full object-cover"
+        />
+      ) : (
+        <AvatarFallback
+          label={label}
+          username={profile.user.login}
+          className="h-16 w-16 rounded-full text-lg"
+        />
+      )}
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-xl font-bold">{profile.user.name || profile.user.login}</h2>
+        <h2 className="truncate text-xl font-bold">{label}</h2>
         <p className="text-sm font-semibold text-indigo-400">@{profile.user.login}</p>
       </div>
       <div className="flex flex-wrap gap-2">

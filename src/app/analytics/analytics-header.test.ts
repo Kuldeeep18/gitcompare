@@ -10,7 +10,7 @@ it('renders the developer identity header and compare link', () => {
       login: 'octo',
       name: 'Octo Cat',
       html_url: 'https://github.com/octo',
-      avatar_url: 'https://github.com/octo.png',
+      avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4',
     },
   });
 
@@ -20,4 +20,35 @@ it('renders the developer identity header and compare link', () => {
   expect(html).toContain('@octo');
   expect(html).toContain('https://github.com/octo');
   expect(html).toContain('/compare?user1=octo');
+});
+
+it('renders a fallback instead of an unsafe avatar URL', () => {
+  const profile = makeProfile({
+    user: {
+      login: 'octo',
+      name: 'Octo Cat',
+      avatar_url: 'javascript:alert(1)',
+    },
+  });
+
+  const html = renderToStaticMarkup(createElement(AnalyticsProfileHeader, { profile }));
+
+  expect(html).toContain('aria-label="Octo Cat"');
+  expect(html).toContain('OC');
+  expect(html).not.toContain('javascript:');
+});
+
+it('uses the username for whitespace-only names', () => {
+  const profile = makeProfile({
+    user: {
+      login: 'octo',
+      name: '   ',
+      avatar_url: 'javascript:alert(1)',
+    },
+  });
+
+  const html = renderToStaticMarkup(createElement(AnalyticsProfileHeader, { profile }));
+
+  expect(html).toContain('aria-label="octo"');
+  expect(html).toContain('OC');
 });

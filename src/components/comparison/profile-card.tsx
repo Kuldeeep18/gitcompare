@@ -5,6 +5,8 @@ import { useRovingFocus } from '@/hooks/use-roving-focus';
 import { safeExternalUrl } from '@/lib/repo-analytics';
 import { UserProfile } from '@/types/comparison';
 import { formatAccountAge, formatDate } from '@/utils/format';
+import { AvatarFallback } from '@/components/shared/avatar-fallback';
+import { safeGitHubAvatarUrl } from '@/lib/avatar-url';
 
 interface ProfileCardProps {
   profile: UserProfile;
@@ -17,6 +19,8 @@ export function ProfileCard({ profile, position }: ProfileCardProps) {
   const profileUrl = safeExternalUrl(user.html_url);
   const blogUrl = normalizeBlogUrl(user.blog);
   const accountAge = formatAccountAge(user.created_at);
+  const avatarUrl = safeGitHubAvatarUrl(user.avatar_url);
+  const displayName = user.name?.trim() || user.login?.trim() || 'User';
   const metrics = [
     { name: 'Followers', label: 'Followers', value: user.followers },
     { name: 'Public Repositories', label: 'Repos', value: user.public_repos },
@@ -31,16 +35,25 @@ export function ProfileCard({ profile, position }: ProfileCardProps) {
 
       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 mb-6">
         <div className="relative h-20 w-20 rounded-full overflow-hidden border-2 border-indigo-500/30">
-          <Image
-            src={user.avatar_url}
-            alt={user.name || user.login}
-            fill
-            className="object-cover"
-            priority
-          />
+          {avatarUrl ? (
+            <Image
+              src={avatarUrl}
+              alt={displayName}
+              fill
+              sizes="80px"
+              className="object-cover"
+              priority
+            />
+          ) : (
+            <AvatarFallback
+              label={displayName}
+              username={user.login}
+              className="absolute inset-0 h-full w-full text-xl"
+            />
+          )}
         </div>
         <div className="text-center sm:text-left flex-1 min-w-0">
-          <h2 className="text-xl font-bold truncate">{user.name || user.login}</h2>
+          <h2 className="text-xl font-bold truncate">{displayName}</h2>
           <p className="text-sm text-indigo-600 dark:text-indigo-400 font-semibold mb-2">
             {profileUrl ? (
             <a href={profileUrl} target="_blank" rel="noopener noreferrer"

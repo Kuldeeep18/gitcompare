@@ -67,7 +67,7 @@ export function makeUser(overrides: Partial<GitHubUser> = {}): GitHubUser {
   return {
     login: 'octo',
     id: 1,
-    avatar_url: 'https://github.com/octo.png',
+    avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4',
     html_url: 'https://github.com/octo',
     name: 'Octo Cat',
     company: null,

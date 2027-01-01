@@ -70,6 +70,13 @@ describe('leaderboard entries', () => {
     expect(Number.isNaN(Date.parse(entry.addedAt))).toBe(false);
   });
 
+  it('sanitizes unsafe avatars when creating leaderboard entries', () => {
+    const profile = strongProfile();
+    profile.user.avatar_url = 'javascript:alert(1)';
+
+    expect(createLeaderboardEntry(profile).avatarUrl).toBe('');
+  });
+
   it('getLeaderboard is empty outside the browser (no window/localStorage)', () => {
     expect(getLeaderboard()).toEqual([]);
   });
@@ -87,7 +94,7 @@ describe('leaderboard entries', () => {
 describe('leaderboard persistence in the browser', () => {
   const key = 'gitcompare_leaderboard';
   const entry = (username: string, score = 80): LeaderboardEntry => ({
-    username, score, avatarUrl: 'https://example.com/avatar.png',
+    username, score, avatarUrl: 'https://avatars.githubusercontent.com/u/1?v=4',
     stars: 20, followers: 10, repos: 5, contributions: 40,
     addedAt: '2026-12-25T00:00:00.000Z',
   });
@@ -118,6 +125,39 @@ describe('leaderboard persistence in the browser', () => {
     expect(addToLeaderboard(refreshed)).toEqual([refreshed, bob]);
     expect(getLeaderboard()).toEqual([refreshed, bob]);
     expect(storage.setItem).toHaveBeenLastCalledWith(key, JSON.stringify([refreshed, bob]));
+  });
+
+  it('sanitizes unsafe avatars before a direct add and preserves other fields', () => {
+    const preserved = {
+      ...entry('Unsafe'),
+      avatarUrl: 'javascript:alert(1)',
+      score: 95,
+      repos: 42,
+    };
+
+    expect(addToLeaderboard(preserved)).toEqual([
+      { ...preserved, avatarUrl: '' },
+    ]);
+    expect(storage.setItem).toHaveBeenLastCalledWith(
+      key,
+      JSON.stringify([{ ...preserved, avatarUrl: '' }]),
+    );
+  });
+
+  it('sanitizes unsafe legacy entries when loading and before re-saving', () => {
+    const legacy = {
+      ...entry('Legacy'),
+      avatarUrl: 'javascript:alert(1)',
+    };
+    stored = JSON.stringify([legacy]);
+
+    expect(getLeaderboard()).toEqual([{ ...legacy, avatarUrl: '' }]);
+
+    removeFromLeaderboard('Missing');
+    expect(storage.setItem).toHaveBeenLastCalledWith(
+      key,
+      JSON.stringify([{ ...legacy, avatarUrl: '' }]),
+    );
   });
 
   it('replaces all legacy case-duplicate rows for an upserted username', () => {

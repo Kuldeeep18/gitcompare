@@ -1,6 +1,7 @@
 import { UserProfile } from '@/types/comparison';
 import { DeveloperScore, AchievementBadge, LeaderboardEntry } from '@/types/analytics';
 import { calculateDeveloperScore, calculateBadges } from '@/utils/calculations';
+import { safeGitHubAvatarUrl } from '@/lib/avatar-url';
 
 export function getAnalytics(profile: UserProfile) {
   const score = calculateDeveloperScore(profile);
@@ -56,7 +57,7 @@ function generateAnalyticsInsights(
 export function createLeaderboardEntry(profile: UserProfile): LeaderboardEntry {
   return {
     username: profile.user.login,
-    avatarUrl: profile.user.avatar_url,
+    avatarUrl: safeGitHubAvatarUrl(profile.user.avatar_url) ?? '',
     score: calculateDeveloperScore(profile).overall,
     stars: profile.stats.totalStars,
     followers: profile.user.followers,
@@ -89,12 +90,21 @@ function isLeaderboardEntry(value: unknown): value is LeaderboardEntry {
       .every((number) => typeof number === 'number' && Number.isFinite(number));
 }
 
+function sanitizeLeaderboardEntry(entry: LeaderboardEntry): LeaderboardEntry {
+  return {
+    ...entry,
+    avatarUrl: safeGitHubAvatarUrl(entry.avatarUrl) ?? '',
+  };
+}
+
 export function getLeaderboard(): LeaderboardEntry[] {
   if (typeof window === 'undefined') return [];
   try {
     const data = localStorage.getItem(LEADERBOARD_KEY);
     const parsed: unknown = data ? JSON.parse(data) : [];
-    return Array.isArray(parsed) ? parsed.filter(isLeaderboardEntry) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter(isLeaderboardEntry).map(sanitizeLeaderboardEntry)
+      : [];
   } catch {
     return [];
   }
@@ -103,7 +113,10 @@ export function getLeaderboard(): LeaderboardEntry[] {
 function saveLeaderboard(entries: LeaderboardEntry[]): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(entries));
+    localStorage.setItem(
+      LEADERBOARD_KEY,
+      JSON.stringify(entries.map(sanitizeLeaderboardEntry)),
+    );
   } catch {
     // Persistence can be unavailable or exceed quota; the caller still gets the new list.
   }
@@ -113,7 +126,7 @@ function saveLeaderboard(entries: LeaderboardEntry[]): void {
 export function addToLeaderboard(entry: LeaderboardEntry): LeaderboardEntry[] {
   const username = entry.username.toLowerCase();
   const current = getLeaderboard().filter(e => e.username.toLowerCase() !== username);
-  current.push(entry);
+  current.push(sanitizeLeaderboardEntry(entry));
   const sorted = current.sort((a, b) => b.score - a.score);
   saveLeaderboard(sorted);
   return sorted;

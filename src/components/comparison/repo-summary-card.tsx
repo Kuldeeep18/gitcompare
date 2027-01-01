@@ -22,6 +22,8 @@ import {
   safeExternalUrl,
 } from '@/lib/repo-analytics';
 import { formatDate, formatNumber, getRelativeTime } from '@/utils/format';
+import { AvatarFallback } from '@/components/shared/avatar-fallback';
+import { safeGitHubAvatarUrl } from '@/lib/avatar-url';
 
 export interface RepoContributor {
   login: string;
@@ -230,14 +232,22 @@ export function RepoBreakdownPanels({ repoA, repoB }: RepoBreakdownPanelsProps) 
           const href = safeExternalUrl(
             person.html_url || `https://github.com/${encodeURIComponent(person.login)}`,
           );
+          const avatarUrl = safeGitHubAvatarUrl(person.avatar_url);
           const inner = (
             <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={person.avatar_url}
-                alt={person.login}
-                className="h-7 w-7 rounded-full border border-border dark:border-white/10 shrink-0"
-              />
+              {avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={avatarUrl}
+                  alt={person.login}
+                  className="h-7 w-7 rounded-full border border-border dark:border-white/10 shrink-0"
+                />
+              ) : (
+                <AvatarFallback
+                  label={person.login}
+                  className="h-7 w-7 rounded-full border border-border dark:border-white/10 shrink-0 text-[10px]"
+                />
+              )}
               <span className="truncate text-xs font-medium text-foreground">{person.login}</span>
               <span className="ml-auto text-xs text-muted-foreground shrink-0">
                 {formatNumber(person.contributions)}

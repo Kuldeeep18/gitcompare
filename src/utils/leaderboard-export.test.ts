@@ -13,7 +13,7 @@ import {
 function makeEntry(overrides: Partial<LeaderboardEntry> = {}): LeaderboardEntry {
   return {
     username: 'octocat',
-    avatarUrl: 'https://github.com/octocat.png',
+    avatarUrl: 'https://avatars.githubusercontent.com/u/583231?v=4',
     score: 88,
     stars: 420,
     followers: 95,

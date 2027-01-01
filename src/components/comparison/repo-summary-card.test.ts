@@ -31,7 +31,7 @@ function makeContributor(
 ): RepoContributor {
   return {
     login: 'octocat',
-    avatar_url: 'https://github.com/octocat.png',
+    avatar_url: 'https://avatars.githubusercontent.com/u/583231?v=4',
     contributions: 42,
     html_url: 'https://github.com/octocat',
     ...overrides,
@@ -249,6 +249,25 @@ describe('RepoBreakdownPanels', () => {
     expect(
       html.match(/No contributor data available\./g),
     ).toHaveLength(1);
+  });
+
+  it('renders initials instead of an unsafe contributor avatar URL', () => {
+    const html = render(
+      {
+        ...repoA,
+        topContributors: [
+          makeContributor({
+            login: 'octocat',
+            avatar_url: 'javascript:alert(1)',
+          }),
+        ],
+      },
+      repoB,
+    );
+
+    expect(html).toContain('aria-label="octocat"');
+    expect(html).toContain('OC');
+    expect(html).not.toContain('javascript:');
   });
 
   it('generates a GitHub profile link when the contributor URL is missing', () => {

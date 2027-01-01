@@ -85,7 +85,7 @@ describe('fetchUserProfile & compareUsers', () => {
     resolveGraphql({
       login: 'octo-parallel',
       name: 'Octo',
-      avatarUrl: 'https://github.com/octo.png',
+      avatarUrl: 'https://avatars.githubusercontent.com/u/1?v=4',
       bio: null,
       followers: { totalCount: 10 },
       following: { totalCount: 1 },
@@ -167,7 +167,7 @@ describe('fetchUserProfile & compareUsers', () => {
     vi.spyOn(githubGraphql, 'getUserContributions').mockImplementation(async (u) => ({
       login: u,
       name: u,
-      avatarUrl: 'https://github.com/u.png',
+      avatarUrl: 'https://avatars.githubusercontent.com/u/2?v=4',
       bio: null,
       followers: { totalCount: 10 },
       following: { totalCount: 1 },
@@ -288,7 +288,7 @@ describe('fetchUserProfile & compareUsers', () => {
     vi.spyOn(githubGraphql, 'getUserContributions').mockResolvedValue({
       login: 'StrippedUser',
       name: 'Stripped User',
-      avatarUrl: 'https://github.com/stripped.png',
+      avatarUrl: 'https://avatars.githubusercontent.com/u/3?v=4',
       bio: null,
       followers: { totalCount: 42 },
       following: { totalCount: 7 },
@@ -391,7 +391,7 @@ describe('fetchUserProfile & compareUsers', () => {
     vi.spyOn(githubGraphql, 'getUserContributions').mockResolvedValue({
       login: 'user',
       name: 'User',
-      avatarUrl: 'https://github.com/user.png',
+      avatarUrl: 'https://avatars.githubusercontent.com/u/4?v=4',
       bio: null,
       followers: { totalCount: 1 },
       following: { totalCount: 1 },
