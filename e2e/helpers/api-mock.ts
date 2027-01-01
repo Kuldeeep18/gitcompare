@@ -5,6 +5,8 @@ import {
   createComparisonResult,
   findMockProfile,
   findMockRepo,
+  MOCK_PROFILES,
+  MOCK_REPOS,
 } from '../fixtures/github';
 
 export interface GitHubMockOptions {
@@ -13,7 +15,15 @@ export interface GitHubMockOptions {
 }
 
 export interface GitHubApiMockController {
+  /**
+   * Data requests (compare/user/repos), in order. Autocomplete search
+   * requests are tracked separately in `searchRequests`: they are debounced
+   * background lookups, so whether one fires before a form is submitted is
+   * timing-dependent and must not make strict data-request assertions flaky.
+   */
   requests: string[];
+  /** Autocomplete `GET /api/github/search` requests, in order. */
+  searchRequests: string[];
   unmockedRequests: string[];
   assertNoUnmockedRequests: () => void;
 }
@@ -31,6 +41,7 @@ export async function mockGitHubApi(
   options: GitHubMockOptions = {},
 ): Promise<GitHubApiMockController> {
   const requests: string[] = [];
+  const searchRequests: string[] = [];
   const unmockedRequests: string[] = [];
 
   await page.route('**/api/github/**', async (route) => {
@@ -38,7 +49,11 @@ export async function mockGitHubApi(
     const method = request.method().toUpperCase();
     const url = new URL(request.url());
     const pathWithQuery = `${url.pathname}${url.search}`;
-    requests.push(`${method} ${pathWithQuery}`);
+    if (url.pathname === '/api/github/search') {
+      searchRequests.push(`${method} ${pathWithQuery}`);
+    } else {
+      requests.push(`${method} ${pathWithQuery}`);
+    }
 
     if (!url.pathname.startsWith('/api/github/')) {
       await route.continue();
@@ -132,6 +147,42 @@ export async function mockGitHubApi(
       return;
     }
 
+    if (url.pathname === '/api/github/search') {
+      const type = url.searchParams.get('type');
+      const query = url.searchParams.get('q')?.trim().toLowerCase() ?? '';
+
+      if ((type !== 'users' && type !== 'repos') || !query) {
+        await fulfillJson(route, 400, {
+          error: 'Search requires type=users|repos and a non-empty q parameter',
+        });
+        return;
+      }
+
+      // Mirror the real route's suggestion shape, derived from the same
+      // fixtures (plus any per-test overrides) the data endpoints serve.
+      const items =
+        type === 'users'
+          ? Object.values({ ...MOCK_PROFILES, ...options.profiles })
+              .filter((profile) => profile.user.login.toLowerCase().includes(query))
+              .map((profile) => ({
+                value: profile.user.login,
+                label: profile.user.login,
+                description: 'User',
+                avatarUrl: profile.user.avatar_url,
+              }))
+          : Object.values({ ...MOCK_REPOS, ...options.repos })
+              .filter((repo) => repo.full_name.toLowerCase().includes(query))
+              .map((repo) => ({
+                value: repo.full_name,
+                label: repo.full_name,
+                description: repo.description,
+                avatarUrl: null,
+              }));
+
+      await fulfillJson(route, 200, { items });
+      return;
+    }
+
     unmockedRequests.push(`${method} ${pathWithQuery}`);
     await fulfillJson(route, 501, {
       error: `Unmocked GitHub API endpoint: ${pathWithQuery}`,
@@ -140,6 +191,7 @@ export async function mockGitHubApi(
 
   return {
     requests,
+    searchRequests,
     unmockedRequests,
     assertNoUnmockedRequests: () => {
       if (unmockedRequests.length > 0) {
