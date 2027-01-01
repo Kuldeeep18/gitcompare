@@ -29,9 +29,12 @@ import {
   formatComparisonJSON,
   formatComparisonMarkdown,
 } from '@/utils/comparison-export';
+import { exportComparisonToCSV } from '@/utils/export';
 import { downloadTextFile } from '@/utils/leaderboard-export';
 import { calculatePdfPageLayout, safeFilenamePart } from '@/utils/pdf-pagination';
 import { copyTextToClipboard, legacyCopyText } from '@/utils/clipboard';
+
+const TEXT_EXPORT_LABELS = { md: 'Markdown', json: 'JSON', csv: 'CSV' } as const;
 
 function CompareContent() {
   const comparison = useComparison();
@@ -188,14 +191,19 @@ export function CompareView({
     }
   };
 
-  const handleExportText = (format: 'md' | 'json') => {
+  const handleExportText = (format: 'md' | 'json' | 'csv') => {
     if (!result) return;
-    const label = format === 'md' ? 'Markdown' : 'JSON';
+    const label = TEXT_EXPORT_LABELS[format];
     try {
-      const content = format === 'md' ? formatComparisonMarkdown(result) : formatComparisonJSON(result);
-      const mimeType = format === 'md' ? 'text/markdown;charset=utf-8' : 'application/json;charset=utf-8';
-      const filename = comparisonExportFilename(result.userA.user.login, result.userB.user.login, format);
-      downloadTextFile(filename, content, mimeType);
+      if (format === 'csv') {
+        const content = exportComparisonToCSV(result.userA, result.userB);
+        downloadTextFile('gitcompare-stats.csv', content, 'text/csv;charset=utf-8');
+      } else {
+        const content = format === 'md' ? formatComparisonMarkdown(result) : formatComparisonJSON(result);
+        const mimeType = format === 'md' ? 'text/markdown;charset=utf-8' : 'application/json;charset=utf-8';
+        const filename = comparisonExportFilename(result.userA.user.login, result.userB.user.login, format);
+        downloadTextFile(filename, content, mimeType);
+      }
       setStatusMessage(`${label} report downloaded!`);
     } catch (err) {
       console.error(`Failed to export ${label}:`, err);
@@ -287,7 +295,7 @@ export function CompareView({
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-8">
         <Link
           href="/"
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="h-4 w-4" /> Back to Home
         </Link>
@@ -328,10 +336,10 @@ export function CompareView({
           >
             <Share2 className="h-4 w-4" /> Share Comparison
           </button>
-          {(['md', 'json'] as const).map(format => (
+          {(['md', 'json', 'csv'] as const).map(format => (
             <button key={format} type="button" onClick={() => handleExportText(format)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-border dark:border-white/10 bg-card/60 px-4 py-2 text-sm font-semibold hover:bg-card transition-colors">
-              <Download className="h-4 w-4" /> Export {format === 'md' ? 'Markdown' : 'JSON'}
+              <Download className="h-4 w-4" /> Export {TEXT_EXPORT_LABELS[format]}
             </button>
           ))}
           <button
