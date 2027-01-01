@@ -4,6 +4,7 @@ import { contributionNotice } from '@/utils/contribution-availability';
 import { useEffect, useRef, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useComparison } from '@/hooks/use-comparison';
+import { pageTitle, useDocumentTitle } from '@/hooks/use-document-title';
 import { useLeaderboard } from '@/hooks/use-leaderboard';
 import { createLeaderboardEntry } from '@/services/analytics-service';
 import { ProfileCard } from '@/components/comparison/profile-card';
@@ -39,6 +40,7 @@ const TEXT_EXPORT_LABELS = { md: 'Markdown', json: 'JSON', csv: 'CSV' } as const
 function CompareContent() {
   const comparison = useComparison();
   const { result, loading, error } = comparison;
+  useDocumentTitle(result && pageTitle(`${result.userA.user.login} vs ${result.userB.user.login}`));
 
   return (
     <>

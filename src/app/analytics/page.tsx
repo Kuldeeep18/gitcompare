@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Search, Award, BarChart2, Plus, X } from 'lucide-react';
 import { ComparisonSkeleton } from '@/components/shared/loading-skeleton';
 import { ErrorState } from '@/components/shared/error-state';
+import { pageTitle, useDocumentTitle } from '@/hooks/use-document-title';
 import { useLeaderboard } from '@/hooks/use-leaderboard';
 import { buildAnalyticsPath } from '@/lib/leaderboard-actions';
 import { safeExternalUrl } from '@/lib/repo-analytics';
@@ -28,6 +29,7 @@ function AnalyticsContent() {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  useDocumentTitle(profile && pageTitle(profile.user.login, 'Analytics'));
   const [statusMessage, setStatusMessage] = useState('');
 
   const inputUsernameRef = useRef<HTMLInputElement>(null);

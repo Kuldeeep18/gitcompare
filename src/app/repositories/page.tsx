@@ -8,6 +8,7 @@ import { ArrowLeftRight, Check, Download, GitCompare, Link2, Search, X } from 'l
 import { ChartSkeleton } from '@/components/shared/loading-skeleton';
 import { ErrorState } from '@/components/shared/error-state';
 import { ComparisonStatus } from '@/components/comparison/comparison-status';
+import { pageTitle, useDocumentTitle } from '@/hooks/use-document-title';
 import {
   RepoHealthComparison,
   RepoHealthSkeleton,
@@ -44,6 +45,7 @@ function RepositoriesCompareContent() {
   const [copyError, setCopyError] = useState<string | null>(null);
   const [exportStatus, setExportStatus] = useState('');
   const [result, setResult] = useState<{ repoA: RepoDetails; repoB: RepoDetails } | null>(null);
+  useDocumentTitle(result && pageTitle(`${result.repoA.full_name} vs ${result.repoB.full_name}`));
 
   const repoARef = useRef<HTMLInputElement>(null);
   const repoBRef = useRef<HTMLInputElement>(null);
