@@ -28,7 +28,19 @@ test.describe('comparison page', () => {
   }) => {
     const controller = await githubApiMock();
 
-    await page.goto('/compare?user1=octo-alpha&user2=octo-beta');
+    await page.goto('/compare');
+    await page.getByLabel('Developer A username', { exact: true }).fill('octo-alpha');
+    await page.getByLabel('Developer B username', { exact: true }).fill('octo-beta');
+
+    const initialResponsePromise = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/github/compare') &&
+        res.url().includes('userA=octo-alpha') &&
+        res.url().includes('userB=octo-beta'),
+    );
+    await page.getByRole('button', { name: 'Compare Profiles' }).click();
+    await initialResponsePromise;
+    await expect(page).toHaveURL(/\/compare\?user1=octo-alpha&user2=octo-beta/);
 
     const languageHeadings = page.getByRole('heading', {
       level: 4,
@@ -43,7 +55,16 @@ test.describe('comparison page', () => {
       name: 'Swap octo-alpha and octo-beta',
     });
     await expect(resultsSwapButton).toBeVisible();
+    await expect(resultsSwapButton).toBeEnabled();
+
+    const swappedResponsePromise = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/github/compare') &&
+        res.url().includes('userA=octo-beta') &&
+        res.url().includes('userB=octo-alpha'),
+    );
     await resultsSwapButton.click();
+    await swappedResponsePromise;
 
     await expect(page).toHaveURL(/\/compare\?user1=octo-beta&user2=octo-alpha/);
     await expect(
@@ -71,6 +92,7 @@ test.describe('comparison page', () => {
 
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export Markdown' }).click();
+    await expect(page.getByText('Markdown report downloaded!')).toBeVisible();
     const download = await downloadPromise;
 
     expect(download.suggestedFilename()).toBe('gitcompare-octo-alpha-vs-octo-beta.md');
@@ -86,7 +108,6 @@ test.describe('comparison page', () => {
     expect(markdown).toContain('## Category winners');
     expect(markdown).toContain('TypeScript');
     expect(markdown).toContain('Rust');
-    await expect(page.getByText('Markdown report downloaded!')).toBeVisible();
   });
 
   test('exports comparison report as JSON matching schemaVersion 1 structure', async ({
@@ -100,6 +121,7 @@ test.describe('comparison page', () => {
 
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export JSON' }).click();
+    await expect(page.getByText('JSON report downloaded!')).toBeVisible();
     const download = await downloadPromise;
 
     expect(download.suggestedFilename()).toBe('gitcompare-octo-alpha-vs-octo-beta.json');
@@ -144,7 +166,6 @@ test.describe('comparison page', () => {
 
     expect(parsed.insights.length).toBeGreaterThan(0);
     expect(parsed.winner.length).toBe(8);
-    await expect(page.getByText('JSON report downloaded!')).toBeVisible();
   });
 
   test('saves both compared users to gitcompare_leaderboard in localStorage', async ({
