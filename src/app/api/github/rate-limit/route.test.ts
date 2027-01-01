@@ -95,7 +95,7 @@ describe('GET /api/github/rate-limit', () => {
 
   it.each([
     ['a GitHub outage', () => new Response('', { status: 503, statusText: 'Service Unavailable' }), 502, 'GitHub API error: 503 Service Unavailable'],
-    ['a rejected token', () => new Response('', { status: 401, statusText: 'Unauthorized' }), 500, 'GitHub API error: 401 Unauthorized'],
+    ['a rejected token', () => new Response('', { status: 401, statusText: 'Unauthorized' }), 401, 'GitHub API authentication failed: 401 Unauthorized'],
     ['an unexpected payload', () => Response.json({}), 500, 'Failed to fetch rate limit status'],
   ])('maps %s without caching', async (_case, upstream, status, error) => {
     fetchMock.mockResolvedValue(upstream());
