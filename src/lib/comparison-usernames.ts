@@ -25,16 +25,19 @@ export function validateComparisonUsernames(
   rawUserA: string | null,
   rawUserB: string | null
 ): ComparisonUsernames {
-  const userA = rawUserA?.trim();
-  const userB = rawUserB?.trim();
-
-  if (!userA || !userB) {
+  if (!rawUserA?.trim() || !rawUserB?.trim()) {
     return { error: 'Both userA and userB parameters are required' };
   }
 
-  if (!GITHUB_USERNAME_REGEX.test(userA) || !GITHUB_USERNAME_REGEX.test(userB)) {
+  const resultA = validateGitHubUsername(rawUserA);
+  const resultB = validateGitHubUsername(rawUserB);
+
+  if ('error' in resultA || 'error' in resultB) {
     return { error: 'Both usernames must be valid GitHub usernames' };
   }
+
+  const userA = resultA.username;
+  const userB = resultB.username;
 
   if (userA.toLowerCase() === userB.toLowerCase()) {
     return { error: 'Please provide two different usernames' };
