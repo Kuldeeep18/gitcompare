@@ -34,6 +34,12 @@ async function requestGitHub(endpoint: string, options?: { revalidate?: number }
     if (rateLimitError) {
       throw rateLimitError;
     }
+    if (res.status === 401) {
+      throw new GitHubApiError(
+        `GitHub API authentication failed: ${res.status} ${res.statusText}`,
+        401
+      );
+    }
     const status = res.status >= 500 ? 502 : 500;
     throw new GitHubApiError(`GitHub API error: ${res.status} ${res.statusText}`, status);
   }
@@ -129,9 +135,10 @@ export interface LatestReleaseResult {
  * Fetch the latest published release of a repository.
  *
  * GitHub answers 404 when a repository has no published releases, which is a
- * normal state and reported as `none`. Rate limits and timeouts are rethrown
- * so the route can still answer 429/5xx, while any other failure is reported
- * as `unavailable` instead of failing the whole repository comparison.
+ * normal state and reported as `none`. Authentication failures, rate limits
+ * and timeouts are rethrown so the route can still answer 401/429/504, while
+ * any other failure is reported as `unavailable` instead of failing the
+ * whole repository comparison.
  */
 export async function getRepoLatestRelease(owner: string, repo: string): Promise<LatestReleaseResult> {
   try {
@@ -144,7 +151,12 @@ export async function getRepoLatestRelease(owner: string, repo: string): Promise
     if (message.startsWith('Not found')) {
       return { release: null, status: 'none' };
     }
-    if (message.includes('Rate limited') || message.includes('timed out')) {
+    if (
+      (error instanceof GitHubApiError &&
+        (error.status === 401 || error.status === 429 || error.status === 504)) ||
+      message.includes('Rate limited') ||
+      message.includes('timed out')
+    ) {
       throw error;
     }
     console.error('Latest release fetch error:', error);

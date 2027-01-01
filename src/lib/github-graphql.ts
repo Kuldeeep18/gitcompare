@@ -30,14 +30,23 @@ async function queryGraphQL<T>(query: string, variables: Record<string, unknown>
     if (rateLimitError) {
       throw rateLimitError;
     }
+    if (res.status === 401) {
+      throw new GitHubApiError(
+        `GraphQL API authentication failed: ${res.status} ${res.statusText}`,
+        401
+      );
+    }
     const status = res.status >= 500 ? 502 : 500;
     throw new GitHubApiError(`GraphQL API error: ${res.status} ${res.statusText}`, status);
   }
-  
+
   const json: GraphQLResponse<T> = await res.json();
-  
+
   if (json.errors) {
     const joined = json.errors.map(e => e.message).join(', ');
+    if (json.errors.some(e => e.type === 'RATE_LIMITED')) {
+      throw new GitHubApiError(`Rate limited: ${joined}`, 429);
+    }
     if (json.errors.some(e => e.type === 'NOT_FOUND')) {
       throw new GitHubApiError(`Not found: ${joined}`, 404);
     }

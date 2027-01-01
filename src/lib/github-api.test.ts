@@ -3,6 +3,7 @@ import {
   getRepoContributors,
   getRepoDetails,
   getRepoLanguages,
+  getRepoLatestRelease,
   getUser,
   getUserRepos,
 } from './github-api';
@@ -77,6 +78,30 @@ describe('github-api REST client (#77)', () => {
       new Response('Bad Gateway', { status: 502, statusText: 'Bad Gateway' })
     );
     await expect(getRepoLanguages('org', 'repo')).rejects.toThrow('GitHub API error: 502 Bad Gateway');
+  });
+
+  it('maps HTTP 401 to an explicit 401 authentication error', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response('{}', { status: 401, statusText: 'Unauthorized' })
+    );
+
+    await expect(getUser('octocat')).rejects.toMatchObject({
+      name: 'GitHubApiError',
+      status: 401,
+      message: 'GitHub API authentication failed: 401 Unauthorized',
+    });
+  });
+
+  it('rethrows HTTP 401 from the latest release lookup instead of reporting unavailable', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response('{}', { status: 401, statusText: 'Unauthorized' })
+    );
+
+    await expect(getRepoLatestRelease('octo', 'repo')).rejects.toMatchObject({
+      name: 'GitHubApiError',
+      status: 401,
+      message: 'GitHub API authentication failed: 401 Unauthorized',
+    });
   });
 
   it('URL-encodes owner and repo for details, languages, and contributors', async () => {

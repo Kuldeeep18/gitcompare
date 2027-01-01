@@ -194,6 +194,36 @@ describe('getUserContributions (#77)', () => {
     );
   });
 
+  it('maps GraphQL RATE_LIMITED errors to a 429 GitHubApiError', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: { user: null },
+          errors: [{ type: 'RATE_LIMITED', message: 'API rate limit exceeded' }],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    );
+
+    await expect(getUserContributions('octocat')).rejects.toMatchObject({
+      name: 'GitHubApiError',
+      status: 429,
+      message: 'Rate limited: API rate limit exceeded',
+    });
+  });
+
+  it('maps HTTP 401 to an explicit 401 authentication error', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response('{}', { status: 401, statusText: 'Unauthorized' })
+    );
+
+    await expect(getUserContributions('octocat')).rejects.toMatchObject({
+      name: 'GitHubApiError',
+      status: 401,
+      message: 'GraphQL API authentication failed: 401 Unauthorized',
+    });
+  });
+
   it('surfaces GraphQL errors array and missing user payload', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response(JSON.stringify({ data: { user: null }, errors: [{ message: 'Bad credentials' }] }), {
