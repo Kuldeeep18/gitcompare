@@ -2,7 +2,27 @@ import { NextRequest, NextResponse } from 'next/server';
 import { githubCacheHeaders } from '@/lib/github-cache-headers';
 import { getRepoDetails, getRepoLanguages, getRepoContributors, getRepoContributorCount, getRepoLatestRelease } from '@/lib/github-api';
 import { buildRepoHealth } from '@/lib/repo-health';
-import { mapGitHubErrorToResponse } from '@/lib/github-request';
+import { GitHubApiError, mapGitHubErrorToResponse } from '@/lib/github-request';
+
+/**
+ * Contributor data is optional, so most lookup failures fall back to an
+ * empty list or unknown count. Rate limits and timeouts are different:
+ * swallowing them would hide an upstream condition the caller should see
+ * as 429 or 504, so those errors propagate to the route error mapper.
+ */
+function rethrowRateLimitOrTimeout<T>(fallback: T) {
+  return (error: unknown): T => {
+    const message = error instanceof Error ? error.message : '';
+    if (
+      (error instanceof GitHubApiError && (error.status === 429 || error.status === 504)) ||
+      message.includes('Rate limited') ||
+      message.includes('timed out')
+    ) {
+      throw error;
+    }
+    return fallback;
+  };
+}
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -21,8 +41,8 @@ export async function GET(request: NextRequest) {
     const [details, languages, contributors, contributorCount, latestRelease] = await Promise.all([
       getRepoDetails(owner, repoName),
       getRepoLanguages(owner, repoName),
-      getRepoContributors(owner, repoName).catch(() => []),
-      getRepoContributorCount(owner, repoName).catch(() => null),
+      getRepoContributors(owner, repoName).catch(rethrowRateLimitOrTimeout([])),
+      getRepoContributorCount(owner, repoName).catch(rethrowRateLimitOrTimeout(null)),
       getRepoLatestRelease(owner, repoName),
     ]);
 

@@ -151,6 +151,31 @@ describe('GET /api/github/repos health signals', () => {
     expect((await res.json()).contributorCount).toBe(0);
   });
 
+  it('returns 429 when a contributor lookup is rate limited', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    stubGitHub({
+      contributors: () => json({}, 403, { 'retry-after': '45' }),
+    });
+    const res = await GET(request('octo/repo'));
+    expect(res.status).toBe(429);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(res.headers.get('Retry-After')).toBe('45');
+    expect((await res.json()).error).toMatch(/Rate limited/i);
+  });
+
+  it('returns 504 when a contributor lookup times out', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    stubGitHub({
+      contributors: () => {
+        throw new Error('GitHub API request timed out after 10s');
+      },
+    });
+    const res = await GET(request('octo/repo'));
+    expect(res.status).toBe(504);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(await res.json()).toEqual({ error: 'GitHub API request timed out after 10s' });
+  });
+
   it('returns 429 when the release lookup is rate limited', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     stubGitHub({
