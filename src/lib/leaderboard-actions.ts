@@ -259,6 +259,17 @@ export interface RefreshOptions {
   fetchImpl?: typeof fetch;
 }
 
+/** Raised for HTTP errors, so callers can tell a rate limit (429) from other failures. */
+export class LeaderboardRefreshError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'LeaderboardRefreshError';
+    this.status = status;
+  }
+}
+
 export async function fetchRefreshedLeaderboardEntry(
   username: string,
   options: RefreshOptions = {},
@@ -278,7 +289,7 @@ export async function fetchRefreshedLeaderboardEntry(
     } catch {
       // keep default HTTP status message
     }
-    throw new Error(message);
+    throw new LeaderboardRefreshError(message, res.status);
   }
 
   const profile = (await res.json()) as UserProfile;

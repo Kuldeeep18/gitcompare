@@ -107,6 +107,7 @@ function LeaderboardContent() {
     clearSelection,
     refreshEntry,
     refreshAll,
+    cancelRefreshAll,
     refreshingUsers,
     refreshErrors,
     refreshAllActive,
@@ -319,6 +320,17 @@ function LeaderboardContent() {
               <RefreshCw className={`h-3.5 w-3.5 ${refreshAllActive ? 'animate-spin' : ''}`} />
               {refreshAllActive ? 'Refreshing…' : 'Refresh all'}
             </button>
+            {refreshAllActive && (
+              <button
+                type="button"
+                onClick={cancelRefreshAll}
+                aria-label="Cancel refreshing all profiles"
+                className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-border dark:border-white/10 text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X className="h-3.5 w-3.5" />
+                Cancel
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleExport('csv')}

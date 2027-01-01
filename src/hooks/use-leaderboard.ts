@@ -17,6 +17,7 @@ import {
   DEFAULT_LEADERBOARD_SORT,
   computeLeaderboardRanks,
   fetchRefreshedLeaderboardEntry,
+  LeaderboardRefreshError,
   type LeaderboardPageSize,
   type LeaderboardQueryState,
   paginateLeaderboardEntries,
@@ -26,6 +27,15 @@ import {
 
 export type LeaderboardSortField = keyof LeaderboardEntry;
 export type LeaderboardSortDirection = 'asc' | 'desc';
+
+type RefreshOutcome = 'refreshed' | 'failed' | 'rate-limited' | 'aborted';
+
+interface RefreshAllRun {
+  total: number;
+  succeeded: number;
+  /** The request in progress, so that cancelling can abort it and reset its row. */
+  current: { username: string; controller: AbortController } | null;
+}
 
 const isSameUser = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -55,8 +65,8 @@ export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
   const [isLoaded, setIsLoaded] = useState(false);
   // Active refresh requests, each with the username it was started for.
   const controllersRef = useRef<Map<AbortController, string>>(new Map());
-  // Changes whenever a "refresh all" run starts or is cancelled, so an older run knows to stop.
-  const refreshAllRunRef = useRef(0);
+  // The active "refresh all" run. A run stops as soon as it is no longer the one stored here.
+  const refreshAllRunRef = useRef<RefreshAllRun | null>(null);
   // Lowercased usernames removed since the current "refresh all" run started.
   const removedUsersRef = useRef<Set<string>>(new Set());
 
@@ -91,7 +101,7 @@ export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
   useEffect(() => {
     const controllers = controllersRef.current;
     return () => {
-      refreshAllRunRef.current += 1;
+      refreshAllRunRef.current = null;
       for (const controller of controllers.keys()) {
         controller.abort();
       }
@@ -121,7 +131,7 @@ export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
   }, []);
 
   const clear = useCallback(() => {
-    refreshAllRunRef.current += 1;
+    refreshAllRunRef.current = null;
     for (const controller of controllersRef.current.keys()) {
       controller.abort();
     }
@@ -152,8 +162,10 @@ export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
     setStatusMessage('Selection cleared.');
   }, []);
 
-  const refreshEntry = useCallback(async (username: string): Promise<boolean> => {
-    const controller = new AbortController();
+  const refreshEntry = useCallback(async (
+    username: string,
+    controller = new AbortController(),
+  ): Promise<RefreshOutcome> => {
     controllersRef.current.set(controller, username);
     setRefreshingUsers((prev) => ({ ...prev, [username]: true }));
     setRefreshErrors((prev) => omitUser(prev, username));
@@ -162,19 +174,19 @@ export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
       const refreshed = await fetchRefreshedLeaderboardEntry(username, {
         signal: controller.signal,
       });
-      if (controller.signal.aborted) return false;
+      if (controller.signal.aborted) return 'aborted';
       const updated = addToLeaderboard(refreshed);
       setEntries(updated);
       setStatusMessage(`Refreshed @${refreshed.username} (score ${refreshed.score}).`);
-      return true;
+      return 'refreshed';
     } catch (err) {
       if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
-        return false;
+        return 'aborted';
       }
       const message = err instanceof Error ? err.message : `Failed to refresh @${username}.`;
       setRefreshErrors((prev) => ({ ...prev, [username]: message }));
       setStatusMessage(`Could not refresh @${username}: ${message}`);
-      return false;
+      return err instanceof LeaderboardRefreshError && err.status === 429 ? 'rate-limited' : 'failed';
     } finally {
       controllersRef.current.delete(controller);
       if (!controller.signal.aborted) {
@@ -185,33 +197,59 @@ export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
 
   const refreshAll = useCallback(async () => {
     if (refreshAllActive || entries.length === 0) return;
-    const run = ++refreshAllRunRef.current;
+    const usernames = entries.map((e) => e.username);
+    const run: RefreshAllRun = { total: usernames.length, succeeded: 0, current: null };
+    refreshAllRunRef.current = run;
     const removedUsers = removedUsersRef.current;
     removedUsers.clear();
     setRefreshAllActive(true);
-    let succeeded = 0;
     let failed = 0;
-    const usernames = entries.map((e) => e.username);
     try {
       for (const username of usernames) {
         // Profiles removed since the run started are skipped, not fetched and saved again.
         if (removedUsers.has(username.toLowerCase())) continue;
-        const ok = await refreshEntry(username);
+        const controller = new AbortController();
+        run.current = { username, controller };
+        const outcome = await refreshEntry(username, controller);
         if (refreshAllRunRef.current !== run) return;
-        if (ok) succeeded += 1;
+        if (outcome === 'rate-limited') {
+          // Every further request would hit the same limit.
+          setStatusMessage(
+            `Stopped by the GitHub rate limit after refreshing ${run.succeeded} of ${run.total} profiles.`,
+          );
+          return;
+        }
+        if (outcome === 'refreshed') run.succeeded += 1;
         else if (!removedUsers.has(username.toLowerCase())) failed += 1;
       }
-      const attempted = succeeded + failed;
+      const attempted = run.succeeded + failed;
       if (attempted === 0) return;
       setStatusMessage(
         failed > 0
-          ? `Refreshed ${succeeded} of ${attempted} profiles (${failed} failed).`
-          : `Refreshed all ${succeeded} saved profiles.`,
+          ? `Refreshed ${run.succeeded} of ${attempted} profiles (${failed} failed).`
+          : `Refreshed all ${run.succeeded} saved profiles.`,
       );
     } finally {
-      if (refreshAllRunRef.current === run) setRefreshAllActive(false);
+      if (refreshAllRunRef.current === run) {
+        refreshAllRunRef.current = null;
+        setRefreshAllActive(false);
+      }
     }
   }, [entries, refreshAllActive, refreshEntry]);
+
+  const cancelRefreshAll = useCallback(() => {
+    const run = refreshAllRunRef.current;
+    if (!run) return;
+    refreshAllRunRef.current = null;
+    if (run.current) {
+      const { username, controller } = run.current;
+      controller.abort();
+      // An aborted refresh leaves its row alone, so the loading state is reset here.
+      setRefreshingUsers((prev) => omitUser(prev, username));
+    }
+    setRefreshAllActive(false);
+    setStatusMessage(`Cancelled after refreshing ${run.succeeded} of ${run.total} profiles.`);
+  }, []);
 
   const toggleSortDirection = useCallback(() => {
     setSortDirection((current) => (current === 'desc' ? 'asc' : 'desc'));
@@ -268,6 +306,7 @@ export function useLeaderboard(initialQuery?: Partial<LeaderboardQueryState>) {
     clearSelection,
     refreshEntry,
     refreshAll,
+    cancelRefreshAll,
     refreshingUsers,
     refreshErrors,
     refreshAllActive,

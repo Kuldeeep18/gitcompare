@@ -72,9 +72,9 @@ describe('fetchRefreshedLeaderboardEntry', () => {
         headers: { 'content-type': 'application/json' },
       }),
     );
-    await expect(
-      fetchRefreshedLeaderboardEntry('octocat', { fetchImpl: fetchMock }),
-    ).rejects.toThrow('GitHub API rate limit exceeded');
+    const refresh = fetchRefreshedLeaderboardEntry('octocat', { fetchImpl: fetchMock });
+    await expect(refresh).rejects.toThrow('GitHub API rate limit exceeded');
+    await expect(refresh).rejects.toMatchObject({ status: 429 });
   });
 
   it('rejects malformed profile payloads', async () => {

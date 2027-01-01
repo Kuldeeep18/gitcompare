@@ -139,8 +139,10 @@ describe('useLeaderboard refresh cancellation', () => {
     signal: AbortSignal;
     respond: () => Promise<void>;
     fail: () => Promise<void>;
+    rateLimit: () => Promise<void>;
   }
 
+  const RATE_LIMIT_MESSAGE = 'Rate limited. Resets at 2026-12-19T00:05:00.000Z';
   let requests: PendingRequest[];
 
   // Responses are settled by hand and ignore the abort signal, so a late response always arrives.
@@ -158,6 +160,7 @@ describe('useLeaderboard refresh cancellation', () => {
           signal: init.signal,
           respond: () => settle(Response.json(makeProfile({ user: { login: username } }))),
           fail: () => settle(Response.json({ error: 'Upstream failed' }, { status: 500 })),
+          rateLimit: () => settle(Response.json({ error: RATE_LIMIT_MESSAGE }, { status: 429 })),
         });
       }),
     ));
@@ -259,5 +262,108 @@ describe('useLeaderboard refresh cancellation', () => {
     await requests[1].respond();
     expect(result.current.refreshAllActive).toBe(false);
     expect(usernames(getLeaderboard())).toEqual(['zephyr']);
+  });
+
+  it('stops a refresh of the whole list at the first rate-limit error', async () => {
+    seed([alpha, bravo, zephyr, entry('delta', 1, 1)]);
+    const { result } = renderHook(() => useLeaderboard());
+    act(() => { void result.current.refreshAll(); });
+    await requests[0].respond();
+    await requests[1].fail();
+    await requests[2].rateLimit();
+
+    expect(requested()).toEqual(['alpha', 'Bravo', 'zephyr']);
+    expect(result.current.refreshAllActive).toBe(false);
+    expect(result.current.refreshingUsers).toEqual({});
+    expect(result.current.refreshErrors).toEqual({
+      Bravo: 'Upstream failed',
+      zephyr: RATE_LIMIT_MESSAGE,
+    });
+    expect(result.current.statusMessage).toBe(
+      'Stopped by the GitHub rate limit after refreshing 1 of 4 profiles.',
+    );
+
+    // The list can be refreshed again once the limit is over.
+    act(() => { void result.current.refreshAll(); });
+    expect(result.current.refreshAllActive).toBe(true);
+    expect(requests).toHaveLength(4);
+  });
+
+  it('cancels a refresh of the whole list at once and keeps what was refreshed', async () => {
+    seed([alpha, bravo, zephyr]);
+    const { result } = renderHook(() => useLeaderboard());
+    act(() => { void result.current.refreshAll(); });
+    await requests[0].respond();
+    expect(result.current.refreshingUsers).toEqual({ Bravo: true });
+
+    act(() => result.current.cancelRefreshAll());
+    const cancelled = 'Cancelled after refreshing 1 of 3 profiles.';
+    expect(requests[1].signal.aborted).toBe(true);
+    expect(result.current.refreshAllActive).toBe(false);
+    expect(result.current.refreshingUsers).toEqual({});
+    expect(result.current.statusMessage).toBe(cancelled);
+
+    // A response that still arrives is ignored, and no further profile is requested.
+    const saved = getLeaderboard();
+    await requests[1].respond();
+    expect(requested()).toEqual(['alpha', 'Bravo']);
+    expect(getLeaderboard()).toEqual(saved);
+    expect(result.current.refreshErrors).toEqual({});
+    expect(result.current.statusMessage).toBe(cancelled);
+  });
+
+  it('cancels only the refresh of the whole list, not a separate one', async () => {
+    seed([alpha, bravo]);
+    const { result } = renderHook(() => useLeaderboard());
+    act(() => { void result.current.refreshEntry('Bravo'); });
+    act(() => { void result.current.refreshAll(); });
+    act(() => result.current.cancelRefreshAll());
+    expect(requests.map(({ signal }) => signal.aborted)).toEqual([false, true]);
+    expect(result.current.refreshingUsers).toEqual({ Bravo: true });
+
+    await requests[0].respond();
+    expect(result.current.refreshingUsers).toEqual({});
+    expect(result.current.statusMessage).toContain('Refreshed @Bravo');
+  });
+
+  it('does not let a cancelled run disturb the next one', async () => {
+    seed([alpha, bravo]);
+    const { result } = renderHook(() => useLeaderboard());
+    act(() => { void result.current.refreshAll(); });
+    act(() => result.current.cancelRefreshAll());
+    act(() => { void result.current.refreshAll(); });
+
+    await requests[0].rateLimit();
+    expect(result.current.refreshAllActive).toBe(true);
+    expect(result.current.refreshingUsers).toEqual({ alpha: true });
+    await requests[1].respond();
+    await requests[2].respond();
+    expect(requested()).toEqual(['alpha', 'alpha', 'Bravo']);
+    expect(result.current.statusMessage).toBe('Refreshed all 2 saved profiles.');
+  });
+
+  it('ignores a cancel when no refresh of the whole list is running', async () => {
+    seed([alpha]);
+    const { result } = renderHook(() => useLeaderboard());
+    act(() => result.current.cancelRefreshAll());
+    expect(result.current.statusMessage).toBe('');
+
+    act(() => { void result.current.refreshAll(); });
+    await requests[0].respond();
+    act(() => result.current.cancelRefreshAll());
+    expect(result.current.statusMessage).toBe('Refreshed all 1 saved profiles.');
+  });
+
+  it('stops when the page is left during a refresh of the whole list', async () => {
+    seed([alpha, bravo]);
+    const { result, unmount } = renderHook(() => useLeaderboard());
+    act(() => { void result.current.refreshAll(); });
+    unmount();
+    expect(requests[0].signal.aborted).toBe(true);
+    expect(() => result.current.cancelRefreshAll()).not.toThrow();
+
+    await requests[0].respond();
+    expect(requested()).toEqual(['alpha']);
+    expect(getLeaderboard()).toEqual([alpha, bravo]);
   });
 });
