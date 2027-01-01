@@ -3,6 +3,7 @@
 import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeftRight, GitCompare, Search, ArrowRight, X } from 'lucide-react';
+import { GitHubAutocomplete } from '@/components/shared/github-autocomplete';
 
 export interface SearchBarProps {
   initialUserA?: string;
@@ -64,14 +65,13 @@ export function SearchBar({ initialUserA = '', initialUserB = '', onCompare }: S
             <div className="relative flex items-center bg-card/60 backdrop-blur-md border border-border dark:border-white/10 rounded-xl px-4 py-3.5">
               <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
               <label htmlFor="developer-a-search" className="sr-only">Developer A username</label>
-              <input
+              <GitHubAutocomplete
                 id="developer-a-search"
-                ref={inputARef}
-                type="text"
+                inputRef={inputARef}
+                searchType="users"
                 value={userA}
-                onChange={(e) => setUserA(e.target.value)}
+                onChange={setUserA}
                 placeholder="Developer A (e.g. torvalds)"
-                className="bg-transparent border-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 focus-visible:outline-offset-2 w-full text-foreground placeholder-muted-foreground text-sm"
               />
               {userA.length > 0 && (
                 <button
@@ -89,14 +89,13 @@ export function SearchBar({ initialUserA = '', initialUserB = '', onCompare }: S
             <div className="relative flex items-center bg-card/60 backdrop-blur-md border border-border dark:border-white/10 rounded-xl px-4 py-3.5">
               <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
               <label htmlFor="developer-b-search" className="sr-only">Developer B username</label>
-              <input
+              <GitHubAutocomplete
                 id="developer-b-search"
-                ref={inputBRef}
-                type="text"
+                inputRef={inputBRef}
+                searchType="users"
                 value={userB}
-                onChange={(e) => setUserB(e.target.value)}
+                onChange={setUserB}
                 placeholder="Developer B (e.g. gaearon)"
-                className="bg-transparent border-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 focus-visible:outline-offset-2 w-full text-foreground placeholder-muted-foreground text-sm"
               />
               {userB.length > 0 && (
                 <button

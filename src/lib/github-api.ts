@@ -150,3 +150,79 @@ export async function getRepoLatestRelease(owner: string, repo: string): Promise
     return { release: null, status: 'unavailable' };
   }
 }
+
+export type GitHubSearchType = 'users' | 'repos';
+
+export interface GitHubSearchSuggestion {
+  /** Value to place in the input: a login for users, `owner/repo` for repos. */
+  value: string;
+  label: string;
+  description: string | null;
+  avatarUrl: string | null;
+}
+
+interface GitHubSearchResponse<T> {
+  items?: T[];
+}
+
+interface GitHubSearchUserItem {
+  login?: unknown;
+  avatar_url?: unknown;
+  type?: unknown;
+}
+
+interface GitHubSearchRepoItem {
+  full_name?: unknown;
+  description?: unknown;
+  stargazers_count?: unknown;
+  owner?: { avatar_url?: unknown } | null;
+}
+
+const SEARCH_PER_PAGE = 8;
+/** Autocomplete results go stale fast, so cache them for a minute, not five. */
+export const GITHUB_SEARCH_REVALIDATE_SECONDS = 60;
+
+function asString(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+/**
+ * Search GitHub users or repositories for autocomplete suggestions.
+ * Only the fields the dropdown needs are returned, malformed items are
+ * dropped, and the upstream response is cached with a short TTL.
+ */
+export async function searchGitHubSuggestions(
+  type: GitHubSearchType,
+  query: string,
+): Promise<GitHubSearchSuggestion[]> {
+  const endpoint = `/search/${type === 'users' ? 'users' : 'repositories'}?q=${encodeURIComponent(query)}&per_page=${SEARCH_PER_PAGE}`;
+  const options = { revalidate: GITHUB_SEARCH_REVALIDATE_SECONDS };
+
+  if (type === 'users') {
+    const data = await fetchGitHub<GitHubSearchResponse<GitHubSearchUserItem>>(endpoint, options);
+    return (data.items ?? []).flatMap((item) => {
+      const login = asString(item.login);
+      if (!login) return [];
+      return [{
+        value: login,
+        label: login,
+        description: asString(item.type),
+        avatarUrl: asString(item.avatar_url),
+      }];
+    });
+  }
+
+  const data = await fetchGitHub<GitHubSearchResponse<GitHubSearchRepoItem>>(endpoint, options);
+  return (data.items ?? []).flatMap((item) => {
+    const fullName = asString(item.full_name);
+    if (!fullName) return [];
+    const stars = typeof item.stargazers_count === 'number' ? item.stargazers_count : null;
+    const description = asString(item.description);
+    return [{
+      value: fullName,
+      label: fullName,
+      description: [description, stars !== null ? `★ ${stars}` : null].filter(Boolean).join(' · ') || null,
+      avatarUrl: asString(item.owner?.avatar_url),
+    }];
+  });
+}

@@ -27,6 +27,7 @@ import {
   formatRepoComparisonMarkdown,
   repoComparisonExportFilename,
 } from '@/utils/repo-comparison-export';
+import { GitHubAutocomplete } from '@/components/shared/github-autocomplete';
 
 function RepositoriesCompareContent() {
   const router = useRouter();
@@ -331,14 +332,13 @@ function RepositoriesCompareContent() {
             <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-border dark:border-white/10 rounded-xl px-4 py-3">
               <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
               <label htmlFor="repository-a-search" className="sr-only">Repository A</label>
-              <input
+              <GitHubAutocomplete
                 id="repository-a-search"
-                ref={repoARef}
-                type="text"
+                inputRef={repoARef}
+                searchType="repos"
                 value={repoAQuery}
-                onChange={(e) => setRepoAQuery(e.target.value)}
+                onChange={setRepoAQuery}
                 placeholder="Repository A (owner/repo)"
-                className="bg-transparent border-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 focus-visible:outline-offset-2 w-full text-foreground placeholder-muted-foreground text-sm"
               />
               {repoAQuery.length > 0 && (
                 <button
@@ -354,14 +354,13 @@ function RepositoriesCompareContent() {
             <div className="relative flex items-center bg-card/50 backdrop-blur-md border border-border dark:border-white/10 rounded-xl px-4 py-3">
               <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
               <label htmlFor="repository-b-search" className="sr-only">Repository B</label>
-              <input
+              <GitHubAutocomplete
                 id="repository-b-search"
-                ref={repoBRef}
-                type="text"
+                inputRef={repoBRef}
+                searchType="repos"
                 value={repoBQuery}
-                onChange={(e) => setRepoBQuery(e.target.value)}
+                onChange={setRepoBQuery}
                 placeholder="Repository B (owner/repo)"
-                className="bg-transparent border-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 focus-visible:outline-offset-2 w-full text-foreground placeholder-muted-foreground text-sm"
               />
               {repoBQuery.length > 0 && (
                 <button

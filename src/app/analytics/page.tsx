@@ -16,6 +16,7 @@ import { YearlyTimelineChart } from '@/components/comparison/yearly-timeline-cha
 import { contributionNotice } from '@/utils/contribution-availability';
 import { AvatarFallback } from '@/components/shared/avatar-fallback';
 import { safeGitHubAvatarUrl } from '@/lib/avatar-url';
+import { GitHubAutocomplete } from '@/components/shared/github-autocomplete';
 
 function AnalyticsContent() {
   const router = useRouter();
@@ -134,14 +135,13 @@ function AnalyticsContent() {
             <label htmlFor="github-username" className="sr-only">
               GitHub username
             </label>
-            <input
+            <GitHubAutocomplete
               id="github-username"
-              ref={inputUsernameRef}
-              type="text"
+              inputRef={inputUsernameRef}
+              searchType="users"
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              onChange={setUsername}
               placeholder="Username (e.g. torvalds)"
-              className="bg-transparent border-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 focus-visible:outline-offset-2 w-full text-foreground placeholder-muted-foreground text-sm"
             />
             {username.length > 0 && (
               <button
