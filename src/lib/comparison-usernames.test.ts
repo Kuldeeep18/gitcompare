@@ -1,6 +1,23 @@
 import { describe, expect, it } from 'vitest';
 
-import { validateComparisonUsernames } from './comparison-usernames';
+import { validateComparisonUsernames, validateGitHubUsername } from './comparison-usernames';
+
+describe('validateGitHubUsername', () => {
+  it('rejects missing and whitespace-only inputs', () => {
+    for (const username of [null, undefined, '', ' ', '\t']) {
+      expect(validateGitHubUsername(username)).toEqual({ error: 'Please enter a GitHub username.' });
+    }
+  });
+  it('rejects invalid GitHub usernames', () => {
+    for (const username of ['ali_ce', '-alice', 'alice-', 'ali--ce', 'a'.repeat(40)]) {
+      expect(validateGitHubUsername(username)).toEqual({ error: 'Enter a valid GitHub username (1-39 letters, numbers, or single hyphens).' });
+    }
+  });
+  it('trims a valid username and preserves its case', () => {
+    expect(validateGitHubUsername(' Octo-Cat ')).toEqual({ username: 'Octo-Cat' });
+    expect(validateGitHubUsername('a'.repeat(39))).toEqual({ username: 'a'.repeat(39) });
+  });
+});
 
 describe('validateComparisonUsernames', () => {
   it('rejects missing and whitespace-only inputs', () => {
