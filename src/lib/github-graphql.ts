@@ -9,7 +9,7 @@ interface GraphQLResponse<T> {
 }
 
 async function queryGraphQL<T>(query: string, variables: Record<string, unknown>): Promise<T> {
-  const token = process.env.GITHUB_TOKEN;
+  const token = process.env.GITHUB_TOKEN?.trim();
   
   if (!token) {
     throw new Error('GitHub token is required for GraphQL API access');

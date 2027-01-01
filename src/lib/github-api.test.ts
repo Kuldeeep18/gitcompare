@@ -48,6 +48,22 @@ describe('github-api REST client (#77)', () => {
     expect((init?.headers as Record<string, string>).Authorization).toBeUndefined();
   });
 
+  it('trims GITHUB_TOKEN and treats a blank one as absent', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => jsonResponse(makeUser()));
+    const sentAuthorization = () =>
+      (fetchMock.mock.lastCall?.[1]?.headers as Record<string, string>).Authorization;
+
+    process.env.GITHUB_TOKEN = '  test-token-123\n';
+    await getUser('octocat');
+    expect(sentAuthorization()).toBe('Bearer test-token-123');
+
+    process.env.GITHUB_TOKEN = '   ';
+    await getUser('octocat');
+    expect(sentAuthorization()).toBeUndefined();
+  });
+
   it('maps 404, 429 rate-limit, and 5xx errors cleanly', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonResponse({}, 404));
     await expect(getUser('missing')).rejects.toThrow('Not found: /users/missing');

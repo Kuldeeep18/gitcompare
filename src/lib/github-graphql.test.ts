@@ -132,6 +132,23 @@ describe('getUserContributions (#77)', () => {
     );
   });
 
+  it('trims GITHUB_TOKEN and treats a blank one as missing', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(Response.json({ data: { user: { login: 'octocat' } } }));
+
+    process.env.GITHUB_TOKEN = ' test-graphql-token\n';
+    await getUserContributions('octocat');
+    const headers = fetchMock.mock.calls[0][1]?.headers as Record<string, string>;
+    expect(headers.Authorization).toBe('Bearer test-graphql-token');
+
+    process.env.GITHUB_TOKEN = '   ';
+    await expect(getUserContributions('octocat')).rejects.toThrow(
+      'GitHub token is required for GraphQL API access'
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('queries contributions without the unused repositories selection', async () => {
     const mockUser: GraphQLUser = {
       login: 'octocat',

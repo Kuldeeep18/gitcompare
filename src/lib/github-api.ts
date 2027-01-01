@@ -10,7 +10,7 @@ function getHeaders(): HeadersInit {
     'X-GitHub-Api-Version': '2022-11-28',
   };
   
-  const token = process.env.GITHUB_TOKEN;
+  const token = process.env.GITHUB_TOKEN?.trim();
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
