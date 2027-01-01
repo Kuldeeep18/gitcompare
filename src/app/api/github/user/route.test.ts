@@ -20,6 +20,21 @@ describe('GET /api/github/user', () => {
     expect(await response.json()).toEqual(payload);
     expect(service).toHaveBeenCalledWith('octocat');
   });
+  it('rejects invalid usernames without calling GitHub', async () => {
+    for (const query of ['username=%20%20', 'username=ali_ce', 'username=-alice', 'username=' + 'a'.repeat(40)]) {
+      const response = await GET(request(query));
+      expect(response.status).toBe(400);
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+    }
+    expect(service).not.toHaveBeenCalled();
+  });
+  it('trims the username before calling GitHub', async () => {
+    const payload = { marker: 'success' } as unknown as Awaited<ReturnType<typeof fetchUserProfile>>;
+    service.mockResolvedValue(payload);
+    const response = await GET(request('username=%20Octo-Cat%20'));
+    expect(response.status).toBe(200);
+    expect(service).toHaveBeenCalledWith('Octo-Cat');
+  });
   it('rejects missing parameters without caching or calling GitHub', async () => {
     const response = await GET(request(''));
     expect(response.status).toBe(400);
