@@ -115,7 +115,7 @@ describe('github-api REST client (#77)', () => {
 
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.includes('page=1')) {
+      if (/[?&]page=1(?:&|$)/.test(url)) {
         return jsonResponse(page1, 200, {
           link: '<https://api.github.com/users/octocat/repos?per_page=100&page=2>; rel="next", <https://api.github.com/users/octocat/repos?per_page=100&page=3>; rel="last"',
         });
@@ -131,7 +131,7 @@ describe('github-api REST client (#77)', () => {
         }
       });
       active--;
-      return jsonResponse(url.includes('page=2') ? page2 : page3);
+      return jsonResponse(/[?&]page=2(?:&|$)/.test(url) ? page2 : page3);
     });
 
     const repos = await getUserRepos('octocat');
@@ -150,7 +150,7 @@ describe('github-api REST client (#77)', () => {
 
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      const match = url.match(/page=(\d+)/);
+      const match = url.match(/[?&]page=(\d+)(?:&|$)/);
       const pageNum = match ? Number(match[1]) : 1;
       if (pageNum === 1) {
         return jsonResponse(makePage(100), 200, {
