@@ -4,7 +4,7 @@
 
 GitCompare is a modern, responsive full-stack platform designed to compare developer profiles side-by-side. It parses user public repositories, contribution calendars, streaks, and programming languages to rank developers, award performance badges, compare code repositories, and generate downloadable PDF summaries.
 
-Built specifically for GSSoC contributors, this repository is fully ready for developer collaboration.
+Built for Winter of Code Social (WOCS) 2026 contributors, this repository is fully ready for developer collaboration.
 
 ---
 
