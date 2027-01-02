@@ -26,9 +26,9 @@ function rethrowRateLimitOrTimeout<T>(fallback: T) {
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
-  const repo = searchParams.get('repo'); // format: owner/repo
+  const repo = searchParams.get('repo')?.trim(); // format: owner/repo
 
-  if (!repo || !repo.includes('/')) {
+  if (!repo || !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(repo)) {
     return NextResponse.json(
       { error: 'Repository parameter is required in owner/repo format' },
       { status: 400, headers: githubCacheHeaders(400) }
