@@ -29,6 +29,7 @@ import {
   repoComparisonExportFilename,
 } from '@/utils/repo-comparison-export';
 import { GitHubAutocomplete } from '@/components/shared/github-autocomplete';
+import { parseGitHubRepo } from '@/lib/comparison-usernames';
 
 function RepositoriesCompareContent() {
   const router = useRouter();
@@ -62,18 +63,28 @@ function RepositoriesCompareContent() {
       setCopyError(null);
       setExportStatus('');
 
-      const rA = rawA.trim();
-      const rB = rawB.trim();
+      const parsedA = parseGitHubRepo(rawA);
+      const parsedB = parseGitHubRepo(rawB);
 
-      if (!rA || !rB || !rA.includes('/') || !rB.includes('/')) {
-        setValidationError('Please provide both repository links in owner/name format (e.g. facebook/react)');
+      if ('error' in parsedA) {
+        setValidationError(parsedA.error);
         return;
       }
+      if ('error' in parsedB) {
+        setValidationError(parsedB.error);
+        return;
+      }
+
+      const rA = parsedA.repo;
+      const rB = parsedB.repo;
 
       if (rA.toLowerCase() === rB.toLowerCase()) {
         setValidationError('Please specify two different repositories to compare');
         return;
       }
+
+      setRepoAQuery(rA);
+      setRepoBQuery(rB);
 
       abortRef.current?.abort();
       const controller = new AbortController();
@@ -182,12 +193,24 @@ function RepositoriesCompareContent() {
 
   const handleRepoAClear = () => {
     setRepoAQuery('');
+    setValidationError(null);
     repoARef.current?.focus();
   };
 
   const handleRepoBClear = () => {
     setRepoBQuery('');
+    setValidationError(null);
     repoBRef.current?.focus();
+  };
+
+  const handleRepoAChange = (value: string) => {
+    setRepoAQuery(value);
+    if (validationError) setValidationError(null);
+  };
+
+  const handleRepoBChange = (value: string) => {
+    setRepoBQuery(value);
+    if (validationError) setValidationError(null);
   };
 
   const handleCompare = (e: React.FormEvent) => {
@@ -314,6 +337,15 @@ function RepositoriesCompareContent() {
       ]
     : [];
 
+  const parsedRepoA = parseGitHubRepo(repoAQuery);
+  const parsedRepoB = parseGitHubRepo(repoBQuery);
+  const sameRepo =
+    !('error' in parsedRepoA) &&
+    !('error' in parsedRepoB) &&
+    parsedRepoA.repo.toLowerCase() === parsedRepoB.repo.toLowerCase();
+  const invalidRepoA = Boolean(validationError && ('error' in parsedRepoA || sameRepo));
+  const invalidRepoB = Boolean(validationError && ('error' in parsedRepoB || sameRepo));
+
   return (
     <div className="container mx-auto px-4 py-12 max-w-5xl">
       <div className="text-center mb-12">
@@ -339,8 +371,10 @@ function RepositoriesCompareContent() {
                 inputRef={repoARef}
                 searchType="repos"
                 value={repoAQuery}
-                onChange={setRepoAQuery}
+                onChange={handleRepoAChange}
                 placeholder="Repository A (owner/repo)"
+                spellCheck={false}
+                aria-invalid={invalidRepoA || undefined}
               />
               {repoAQuery.length > 0 && (
                 <button
@@ -361,8 +395,10 @@ function RepositoriesCompareContent() {
                 inputRef={repoBRef}
                 searchType="repos"
                 value={repoBQuery}
-                onChange={setRepoBQuery}
+                onChange={handleRepoBChange}
                 placeholder="Repository B (owner/repo)"
+                spellCheck={false}
+                aria-invalid={invalidRepoB || undefined}
               />
               {repoBQuery.length > 0 && (
                 <button
@@ -386,7 +422,7 @@ function RepositoriesCompareContent() {
             Swap A ↔ B
           </button>
           {validationError && (
-            <p className="text-sm text-red-600 dark:text-red-400 text-center">{validationError}</p>
+            <p role="alert" className="text-sm text-red-600 dark:text-red-400 text-center">{validationError}</p>
           )}
           <button
             type="submit"

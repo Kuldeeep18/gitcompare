@@ -18,6 +18,8 @@ export interface GitHubAutocompleteProps {
   className?: string;
   debounceMs?: number;
   minLength?: number;
+  spellCheck?: boolean;
+  'aria-invalid'?: boolean | 'true' | 'false';
 }
 
 const DEFAULT_INPUT_CLASS =
@@ -43,6 +45,8 @@ export function GitHubAutocomplete({
   className = DEFAULT_INPUT_CLASS,
   debounceMs = 300,
   minLength = 2,
+  spellCheck = false,
+  'aria-invalid': ariaInvalid,
 }: GitHubAutocompleteProps) {
   const [suggestions, setSuggestions] = useState<GitHubSuggestion[]>([]);
   const [open, setOpen] = useState(false);
@@ -141,7 +145,9 @@ export function GitHubAutocomplete({
           open && highlighted >= 0 ? `${id}-option-${highlighted}` : undefined
         }
         aria-autocomplete="list"
+        aria-invalid={ariaInvalid}
         autoComplete="off"
+        spellCheck={spellCheck}
         value={value}
         onChange={(event) => {
           lastTypedRef.current = event.target.value;

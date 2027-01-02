@@ -4,6 +4,7 @@ import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeftRight, GitCompare, Search, ArrowRight, X } from 'lucide-react';
 import { GitHubAutocomplete } from '@/components/shared/github-autocomplete';
+import { validateComparisonUsernames, validateGitHubUsername } from '@/lib/comparison-usernames';
 
 export interface SearchBarProps {
   initialUserA?: string;
@@ -21,12 +22,24 @@ export function SearchBar({ initialUserA = '', initialUserB = '', onCompare }: S
 
   const handleClearA = () => {
     setUserA('');
+    setError(null);
     inputARef.current?.focus();
   };
 
   const handleClearB = () => {
     setUserB('');
+    setError(null);
     inputBRef.current?.focus();
+  };
+
+  const handleChangeA = (value: string) => {
+    setUserA(value);
+    if (error) setError(null);
+  };
+
+  const handleChangeB = (value: string) => {
+    setUserB(value);
+    if (error) setError(null);
   };
 
   const handleSwap = () => {
@@ -39,22 +52,21 @@ export function SearchBar({ initialUserA = '', initialUserB = '', onCompare }: S
     e.preventDefault();
     setError(null);
 
-    const trimmedA = userA.trim();
-    const trimmedB = userB.trim();
-
-    if (!trimmedA || !trimmedB) {
-      setError('Please fill in both GitHub usernames');
+    const validation = validateComparisonUsernames(userA, userB);
+    if ('error' in validation) {
+      setError(validation.error);
       return;
     }
 
-    if (trimmedA.toLowerCase() === trimmedB.toLowerCase()) {
-      setError('Please specify two different GitHub usernames');
-      return;
-    }
-
-    router.push(`/compare?user1=${encodeURIComponent(trimmedA)}&user2=${encodeURIComponent(trimmedB)}`);
+    router.push(`/compare?user1=${encodeURIComponent(validation.userA)}&user2=${encodeURIComponent(validation.userB)}`);
     onCompare?.();
   };
+
+  const sameUser = Boolean(
+    userA.trim() && userB.trim() && userA.trim().toLowerCase() === userB.trim().toLowerCase(),
+  );
+  const invalidA = Boolean(error && ('error' in validateGitHubUsername(userA) || sameUser));
+  const invalidB = Boolean(error && ('error' in validateGitHubUsername(userB) || sameUser));
 
   return (
     <div className="w-full max-w-2xl mx-auto">
@@ -70,8 +82,10 @@ export function SearchBar({ initialUserA = '', initialUserB = '', onCompare }: S
                 inputRef={inputARef}
                 searchType="users"
                 value={userA}
-                onChange={setUserA}
+                onChange={handleChangeA}
                 placeholder="Developer A (e.g. torvalds)"
+                spellCheck={false}
+                aria-invalid={invalidA || undefined}
               />
               {userA.length > 0 && (
                 <button
@@ -94,8 +108,10 @@ export function SearchBar({ initialUserA = '', initialUserB = '', onCompare }: S
                 inputRef={inputBRef}
                 searchType="users"
                 value={userB}
-                onChange={setUserB}
+                onChange={handleChangeB}
                 placeholder="Developer B (e.g. gaearon)"
+                spellCheck={false}
+                aria-invalid={invalidB || undefined}
               />
               {userB.length > 0 && (
                 <button
@@ -121,7 +137,7 @@ export function SearchBar({ initialUserA = '', initialUserB = '', onCompare }: S
         </button>
 
         {error && (
-          <p className="text-sm text-red-600 dark:text-red-400 text-center animate-shake">{error}</p>
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400 text-center animate-shake">{error}</p>
         )}
 
         <button

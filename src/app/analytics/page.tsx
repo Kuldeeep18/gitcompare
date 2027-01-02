@@ -18,6 +18,7 @@ import { contributionNotice } from '@/utils/contribution-availability';
 import { AvatarFallback } from '@/components/shared/avatar-fallback';
 import { safeGitHubAvatarUrl } from '@/lib/avatar-url';
 import { GitHubAutocomplete } from '@/components/shared/github-autocomplete';
+import { validateGitHubUsername } from '@/lib/comparison-usernames';
 
 function AnalyticsContent() {
   const router = useRouter();
@@ -99,7 +100,21 @@ function AnalyticsContent() {
       setLoading(false);
       return;
     }
-    void fetchAnalytics(urlUsername);
+    const validation = validateGitHubUsername(urlUsername);
+    if ('error' in validation) {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      setUsername(urlUsername);
+      setProfile(null);
+      setError(null);
+      setLastQuery('');
+      setValidationError(validation.error);
+      setStatusMessage('');
+      setLoading(false);
+      return;
+    }
+
+    void fetchAnalytics(validation.username);
     return () => abortControllerRef.current?.abort();
   }, [urlUsername, fetchAnalytics]);
 
@@ -107,11 +122,12 @@ function AnalyticsContent() {
     e.preventDefault();
     if (abortControllerRef.current && !abortControllerRef.current.signal.aborted) return;
 
-    const query = username.trim();
-    if (!query) {
-      setValidationError('Please specify a GitHub username');
+    const validation = validateGitHubUsername(username);
+    if ('error' in validation) {
+      setValidationError(validation.error);
       return;
     }
+    const query = validation.username;
     setValidationError(null);
     if (query === urlUsername) {
       void fetchAnalytics(query);
@@ -142,8 +158,13 @@ function AnalyticsContent() {
               inputRef={inputUsernameRef}
               searchType="users"
               value={username}
-              onChange={setUsername}
+              onChange={(val) => {
+                setUsername(val);
+                if (validationError) setValidationError(null);
+              }}
               placeholder="Username (e.g. torvalds)"
+              spellCheck={false}
+              aria-invalid={validationError ? true : undefined}
             />
             {username.length > 0 && (
               <button
@@ -165,7 +186,7 @@ function AnalyticsContent() {
           </button>
         </form>
         {validationError && (
-          <p className="text-sm text-red-600 dark:text-red-400 text-center mt-2">{validationError}</p>
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400 text-center mt-2">{validationError}</p>
         )}
       </div>
 

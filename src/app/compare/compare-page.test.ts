@@ -365,3 +365,31 @@ describe('CompareView toolbar', () => {
     expect(screen.queryByText('Failed to export PDF. Please try again.')).not.toBeNull();
   });
 });
+
+describe('CompareView pre-flight validation', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('does not call compare and shows an error for invalid or equal usernames', () => {
+    currentSearchParams = new URLSearchParams('user1=torvalds&user2=torvalds');
+    const props = makeHookProps(null);
+
+    render(createElement(CompareView, props));
+
+    expect(props.compare).not.toHaveBeenCalled();
+    expect(props.reset).toHaveBeenCalled();
+    expect(screen.getByText('Invalid Comparison')).toBeTruthy();
+    expect(screen.getByText('Please provide two different usernames')).toBeTruthy();
+  });
+
+  it('does not call compare for malformed GitHub usernames in query params', () => {
+    currentSearchParams = new URLSearchParams('user1=-bad&user2=octocat');
+    const props = makeHookProps(null);
+
+    render(createElement(CompareView, props));
+
+    expect(props.compare).not.toHaveBeenCalled();
+    expect(screen.getByText('Both usernames must be valid GitHub usernames')).toBeTruthy();
+  });
+});

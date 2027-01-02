@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { validateComparisonUsernames, validateGitHubUsername } from './comparison-usernames';
+import {
+  parseGitHubRepo,
+  validateComparisonUsernames,
+  validateGitHubUsername,
+} from './comparison-usernames';
 
 describe('validateGitHubUsername', () => {
   it('rejects missing and whitespace-only inputs', () => {
@@ -66,5 +70,43 @@ describe('validateComparisonUsernames', () => {
       userA: 'a',
       userB: 'a'.repeat(39),
     });
+  });
+});
+
+describe('parseGitHubRepo', () => {
+  it('accepts valid owner/repo strings and normalizes whitespace or .git suffix', () => {
+    expect(parseGitHubRepo('facebook/react')).toEqual({ repo: 'facebook/react' });
+    expect(parseGitHubRepo(' vercel/next.js ')).toEqual({ repo: 'vercel/next.js' });
+    expect(parseGitHubRepo('owner/my_repo-1.git')).toEqual({ repo: 'owner/my_repo-1' });
+  });
+
+  it('parses and normalizes pasted GitHub repository URLs', () => {
+    expect(parseGitHubRepo('https://github.com/facebook/react')).toEqual({ repo: 'facebook/react' });
+    expect(parseGitHubRepo('http://github.com/facebook/react/')).toEqual({ repo: 'facebook/react' });
+    expect(parseGitHubRepo('https://www.github.com/vercel/next.js.git')).toEqual({ repo: 'vercel/next.js' });
+    expect(parseGitHubRepo('github.com/torvalds/linux')).toEqual({ repo: 'torvalds/linux' });
+  });
+
+  it('rejects empty, multi-slash, non-GitHub URLs, and invalid owner/repo segments', () => {
+    for (const input of [
+      null,
+      undefined,
+      '',
+      '   ',
+      'react',
+      'a/b/c',
+      'owner/',
+      '/repo',
+      '-owner/repo',
+      'owner/..',
+      'owner/repo name',
+      'https://gitlab.com/facebook/react',
+      'https://github.com/facebook',
+      'https://github.com/facebook/react/issues',
+    ]) {
+      expect(parseGitHubRepo(input)).toEqual({
+        error: expect.any(String),
+      });
+    }
   });
 });

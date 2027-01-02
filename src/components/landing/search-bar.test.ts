@@ -174,5 +174,48 @@ describe('SearchBar', () => {
     expect(pushMock).toHaveBeenCalledWith('/compare?user1=octo&user2=torvalds');
     expect(onCompare).toHaveBeenCalledTimes(1);
   });
+
+  it('rejects invalid or equal usernames pre-flight, sets aria-invalid + role="alert", and clears on change', () => {
+    const props: SearchBarProps = { initialUserA: 'invalid_user', initialUserB: 'torvalds' };
+    let tree = renderInteractive(props);
+    const form = findElement(tree, (el) => el.type === 'form');
+    const preventDefault = vi.fn();
+
+    form?.props.onSubmit?.({ preventDefault } as unknown as FormEvent);
+
+    expect(pushMock).not.toHaveBeenCalled();
+
+    tree = renderInteractive(props);
+    const alert = findElement(tree, (el) => (el.props as { role?: string }).role === 'alert');
+    expect(alert).not.toBeNull();
+    expect(alert?.props.children).toBe('Both usernames must be valid GitHub usernames');
+
+    const inputA = findElement(tree, (el) => el.props.id === 'developer-a-search');
+    const inputB = findElement(tree, (el) => el.props.id === 'developer-b-search');
+    expect((inputA?.props as { 'aria-invalid'?: boolean })['aria-invalid']).toBe(true);
+    expect((inputB?.props as { 'aria-invalid'?: boolean })['aria-invalid']).toBeUndefined();
+    expect((inputA?.props as { spellCheck?: boolean }).spellCheck).toBe(false);
+
+    (inputA?.props as { onChange?: (value: string) => void }).onChange?.('octocat');
+    tree = renderInteractive(props);
+    expect(findElement(tree, (el) => (el.props as { role?: string }).role === 'alert')).toBeNull();
+  });
+
+  it('rejects equal usernames case-insensitively and marks both inputs aria-invalid', () => {
+    const props: SearchBarProps = { initialUserA: 'Torvalds', initialUserB: 'torvalds' };
+    let tree = renderInteractive(props);
+    const form = findElement(tree, (el) => el.type === 'form');
+
+    form?.props.onSubmit?.({ preventDefault: vi.fn() } as unknown as FormEvent);
+    expect(pushMock).not.toHaveBeenCalled();
+
+    tree = renderInteractive(props);
+    const alert = findElement(tree, (el) => (el.props as { role?: string }).role === 'alert');
+    expect(alert?.props.children).toBe('Please provide two different usernames');
+    const inputA = findElement(tree, (el) => el.props.id === 'developer-a-search');
+    const inputB = findElement(tree, (el) => el.props.id === 'developer-b-search');
+    expect((inputA?.props as { 'aria-invalid'?: boolean })['aria-invalid']).toBe(true);
+    expect((inputB?.props as { 'aria-invalid'?: boolean })['aria-invalid']).toBe(true);
+  });
 });
 

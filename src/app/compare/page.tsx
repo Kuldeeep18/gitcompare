@@ -34,6 +34,7 @@ import { exportComparisonToCSV } from '@/utils/export';
 import { downloadTextFile } from '@/utils/leaderboard-export';
 import { calculatePdfPageLayout, safeFilenamePart } from '@/utils/pdf-pagination';
 import { copyTextToClipboard, legacyCopyText } from '@/utils/clipboard';
+import { validateComparisonUsernames } from '@/lib/comparison-usernames';
 
 const TEXT_EXPORT_LABELS = { md: 'Markdown', json: 'JSON', csv: 'CSV' } as const;
 
@@ -67,6 +68,7 @@ export function CompareView({
   const router = useRouter();
   const user1 = searchParams.get('user1')?.trim() ?? '';
   const user2 = searchParams.get('user2')?.trim() ?? '';
+  const usernameValidation = user1 && user2 ? validateComparisonUsernames(user1, user2) : null;
   // A new id per message, so repeating the same text restarts the timer and is announced again.
   const [status, setStatus] = useState({ id: 0, message: '' });
   const setStatusMessage = (message: string) => setStatus(prev => ({ id: prev.id + 1, message }));
@@ -78,7 +80,12 @@ export function CompareView({
 
   useEffect(() => {
     if (user1 && user2) {
-      compare(user1, user2);
+      const validation = validateComparisonUsernames(user1, user2);
+      if ('error' in validation) {
+        reset();
+        return;
+      }
+      compare(validation.userA, validation.userB);
       return;
     }
     // Leaving both users behind — /compare with no query, or with one — used to
@@ -248,6 +255,22 @@ export function CompareView({
           />
         </div>
         <ComparisonHistory />
+      </div>
+    );
+  }
+
+  if (!result && !loading && !error && usernameValidation && 'error' in usernameValidation) {
+    return (
+      <div className="container mx-auto px-4 py-16">
+        <div className="flex items-center gap-2 mb-8">
+          <Link href="/" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="h-4 w-4" /> Home
+          </Link>
+        </div>
+        <ErrorState
+          title="Invalid Comparison"
+          message={usernameValidation.error}
+        />
       </div>
     );
   }
