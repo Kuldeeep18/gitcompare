@@ -203,7 +203,10 @@ function AnalyticsContent() {
         <div className="space-y-8 animate-fade-in">
           <AnalyticsProfileHeader profile={profile} />
           {contributionNotice(profile) && (
-            <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-200">
+            <p
+              role="status"
+              className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-200"
+            >
               {contributionNotice(profile)}
             </p>
           )}
@@ -228,9 +231,9 @@ function AnalyticsContent() {
                 className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6 relative group overflow-hidden"
               >
                 <div className="absolute top-0 right-0 h-16 w-16 bg-indigo-500/5 rounded-bl-full group-hover:bg-indigo-500/10 transition-colors" />
-                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
                   {insight.title}
-                </h4>
+                </h3>
                 <p className="text-2xl font-extrabold text-foreground mb-1">{insight.value}</p>
                 <p className="text-xs text-muted-foreground leading-relaxed">{insight.description}</p>
               </div>
@@ -323,14 +326,14 @@ export function AnalyticsProfileHeader({ profile }: { profile: UserProfile }) {
       )}
       <div className="min-w-0 flex-1">
         <h2 className="truncate text-xl font-bold">{label}</h2>
-        <p className="text-sm font-semibold text-indigo-400">@{profile.user.login}</p>
+        <p className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">@{profile.user.login}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {githubUrl && (
           <a
             href={githubUrl}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="rounded-lg border border-border px-3 py-2 text-sm font-semibold"
           >
             GitHub

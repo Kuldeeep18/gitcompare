@@ -20,6 +20,8 @@ it('renders the developer identity header and compare link', () => {
   expect(html).toContain('@octo');
   expect(html).toContain('https://github.com/octo');
   expect(html).toContain('/compare?user1=octo');
+  expect(html).toContain('text-indigo-600 dark:text-indigo-400');
+  expect(html).toContain('rel="noopener noreferrer"');
 });
 
 it('renders a fallback instead of an unsafe avatar URL', () => {
