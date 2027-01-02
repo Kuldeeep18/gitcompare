@@ -117,6 +117,26 @@ describe('normalizeRelease', () => {
     expect(release?.name).toBeNull();
     expect(release?.url).toBeNull();
   });
+
+  it.each([
+    'javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'not-a-url',
+    'ftp://example.com/release',
+  ])('normalizes unsafe release URL %j to null', (html_url) => {
+    expect(
+      normalizeRelease({ tag_name: 'v1', html_url })?.url,
+    ).toBeNull();
+  });
+
+  it.each([
+    'https://github.com/example/repo/releases/tag/v1',
+    'http://example.com/release',
+  ])('preserves valid HTTP release URL %j', (html_url) => {
+    expect(
+      normalizeRelease({ tag_name: 'v1', html_url })?.url,
+    ).toBe(html_url);
+  });
 });
 
 describe('buildRepoHealth', () => {

@@ -542,6 +542,32 @@ describe('RepoHealthComparison', () => {
     expect(html).not.toMatch(/<a\b/);
   });
 
+  it.each([
+    'javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'not-a-url',
+    'ftp://example.com/release',
+  ])('renders unsafe release URL %j as plain text', (unsafeUrl) => {
+    const html = render({
+      repoA: {
+        name: 'frontend',
+        health: makeHealth({
+          latestRelease: {
+            ...release,
+            url: unsafeUrl,
+            publishedAt: null,
+          },
+          releaseStatus: 'found',
+        }),
+      },
+      repoB: { name: 'backend' },
+    });
+
+    expect(html).toContain('v2.0.0</span>');
+    expect(html).not.toContain(`href="${unsafeUrl}"`);
+    expect(html).not.toMatch(/<a\b[^>]*>v2\.0\.0<\/a>/);
+  });
+
   it('does not repeat the release name when it matches the tag', () => {
     const html = render({
       repoA: {

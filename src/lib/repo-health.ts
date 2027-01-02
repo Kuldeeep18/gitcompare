@@ -114,12 +114,13 @@ export function normalizeRelease(release: ReleaseSource | null | undefined): Rep
   if (release.draft === true) return null;
   const tag = cleanString(release.tag_name);
   if (!tag) return null;
+  const htmlUrl = cleanString(release.html_url);
   return {
     tag,
     name: cleanString(release.name),
     publishedAt: cleanDate(release.published_at) ?? cleanDate(release.created_at),
     prerelease: release.prerelease === true,
-    url: cleanString(release.html_url),
+    url: safeExternalUrl(htmlUrl),
   };
 }
 

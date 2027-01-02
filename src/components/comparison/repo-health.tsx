@@ -16,6 +16,7 @@ import {
   formatReleaseLabel,
   type RepoHealth,
 } from '@/lib/repo-health';
+import { safeExternalUrl } from '@/lib/repo-analytics';
 import type { RepoHealthScore } from '@/types/analytics';
 import { formatDate, getRelativeTime } from '@/utils/format';
 
@@ -175,11 +176,12 @@ function ReleaseCell({ health }: { health: RepoHealth }) {
   }
   const { tag, name, publishedAt, url } = health.latestRelease;
   const label = formatReleaseLabel(health);
+  const safeUrl = safeExternalUrl(url);
   return (
     <span className="flex flex-col items-center gap-0.5">
-      {url ? (
+      {safeUrl ? (
         <a
-          href={url}
+          href={safeUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="font-semibold text-indigo-700 dark:text-indigo-300 hover:underline"
